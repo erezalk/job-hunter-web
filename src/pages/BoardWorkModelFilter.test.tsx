@@ -16,7 +16,7 @@ function card(applicationId: number, title: string, statusCode: string, workMode
     jobId: applicationId * 10,
     companyName: 'Acme',
     title,
-    location: null,
+    country: null, city: null,
     workModel,
     fitScore: null,
     statusCode,

@@ -92,3 +92,36 @@ describe('Add Job validation errors', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Add Job country and city', () => {
+  const card = (applicationId: number, country: string | null, city: string | null): boardApi.BoardCard => ({
+    applicationId, jobId: applicationId * 10, companyName: 'Acme', title: `Role ${applicationId}`, country, city, workModel: null,
+    fitScore: null, statusCode: 'NEW', starred: false, discoveredAt: '2026-10-06T10:00:00Z', createdAt: '2026-10-06T10:00:00Z',
+  })
+
+  it('sends country and city as two independent fields, and either may stay empty', async () => {
+    const add = vi.spyOn(boardApi, 'addAndTrackJob').mockResolvedValue({ application: APPLICATION, alreadyOnBoard: false })
+    renderDialog()
+
+    await userEvent.type(screen.getByLabelText(/Title/), 'Backend Engineer')
+    await userEvent.type(screen.getByRole('combobox', { name: 'City' }), 'Berlin')
+    await userEvent.click(screen.getByRole('button', { name: 'Add & track in New' }))
+
+    await vi.waitFor(() => expect(add).toHaveBeenCalledTimes(1))
+    expect(add.mock.calls[0]![0]).toMatchObject({ title: 'Backend Engineer', country: '', city: 'Berlin' })
+    expect(add.mock.calls[0]![0]).not.toHaveProperty('location')
+  })
+
+  it('suggests the countries and cities already on the Board, each once', async () => {
+    vi.mocked(boardApi.fetchBoard).mockResolvedValue([
+      card(1, 'Germany', 'Berlin'), card(2, 'germany', 'Munich'), card(3, null, 'Berlin'), card(4, 'Israel', null),
+    ])
+    renderDialog()
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Country' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Germany', 'Israel'])
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('combobox', { name: 'City' }))
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['Berlin', 'Munich'])
+  })
+})

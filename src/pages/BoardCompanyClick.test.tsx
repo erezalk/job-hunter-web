@@ -20,7 +20,7 @@ function card(applicationId: number, title: string, companyName: string, starred
     jobId: applicationId * 10,
     companyName,
     title,
-    location: null,
+    country: null, city: null,
     workModel: null,
     fitScore: null,
     statusCode: 'NEW',
@@ -90,7 +90,7 @@ describe('clicking the company in the Ticket Drawer', () => {
       const c = CARDS.find((x) => x.jobId === jobId)!
       return {
         id: jobId, companyId: 1, companyName: c.companyName, title: c.title, description: null, descriptionDiscarded: false,
-        location: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
+        country: null, city: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
         fitScore: null, discoveredAt: NOW, createdAt: NOW, updatedAt: NOW,
       }
     })
@@ -145,7 +145,7 @@ describe('clicking the company in the Ticket Drawer', () => {
     // Same filter state, but the ticket belongs to another company: its click must replace Acme.
     vi.spyOn(jobsApi, 'fetchJob').mockImplementation(async (jobId) => ({
       id: jobId, companyId: 1, companyName: '1global', title: 'Gamma Role', description: null, descriptionDiscarded: false,
-      location: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
+      country: null, city: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
       fitScore: null, discoveredAt: NOW, createdAt: NOW, updatedAt: NOW,
     }))
     await userEvent.click(screen.getByText('Gamma Role'))

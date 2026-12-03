@@ -19,6 +19,8 @@ export interface BoardFilters {
   company: string | null
   // One of workModelOptions(cards); null = All work models (jobs without one included).
   workModel: string | null
+  // One of countryOptions(cards); null = All countries (jobs without a country included).
+  country: string | null
   datePreset: DatePreset
   // Custom-range values. Only applied while datePreset is CUSTOM; kept when the
   // user switches to another preset so re-selecting Custom range restores them.
@@ -27,13 +29,27 @@ export interface BoardFilters {
   starred: boolean // true = only starred tickets
 }
 
-export const EMPTY_FILTERS: BoardFilters = { company: null, workModel: null, datePreset: 'ANY', from: '', to: '', starred: false }
-
-export function hasActiveFilters(filters: BoardFilters): boolean {
-  return filters.company !== null || filters.workModel !== null || filters.datePreset !== 'ANY' || filters.starred
+export const EMPTY_FILTERS: BoardFilters = {
+  company: null,
+  workModel: null,
+  country: null,
+  datePreset: 'ANY',
+  from: '',
+  to: '',
+  starred: false,
 }
 
-// Identity for free-text values (company, work model): case and whitespace don't matter.
+export function hasActiveFilters(filters: BoardFilters): boolean {
+  return (
+    filters.company !== null ||
+    filters.workModel !== null ||
+    filters.country !== null ||
+    filters.datePreset !== 'ANY' ||
+    filters.starred
+  )
+}
+
+// Identity for free-text values (company, work model, country): case and whitespace don't matter.
 function textKey(name: string): string {
   return name.replace(/\s+/g, ' ').trim().toLowerCase()
 }
@@ -59,24 +75,39 @@ export function resolveCompanyOption(options: string[], name: string | null | un
   return options.find((option) => textKey(option) === key) ?? null
 }
 
-// Work model is free text on a Job, so the options are whatever the tickets
-// carry: each distinct value once (case/whitespace-insensitive), alphabetical.
-// Tickets without a work model add nothing. When tickets spell one value
-// differently ("Remote", "remote") the label is the most used spelling, ties
-// going to the capitalised one, so it never depends on ticket order.
-export function workModelOptions(cards: BoardCard[]): string[] {
+// Work model and country are free text on a Job, so the options are whatever
+// the tickets carry: each distinct value once (case/whitespace-insensitive),
+// alphabetical. Tickets without a value add nothing. When tickets spell one
+// value differently ("Remote", "remote") the label is the most used spelling,
+// ties going to the capitalised one, so it never depends on ticket order.
+function freeTextOptions(values: (string | null)[]): string[] {
   const spellingsByKey = new Map<string, Map<string, number>>()
-  for (const card of cards) {
-    const workModel = card.workModel?.replace(/\s+/g, ' ').trim()
-    if (!workModel) continue
-    const spellings = spellingsByKey.get(textKey(workModel)) ?? new Map<string, number>()
-    spellings.set(workModel, (spellings.get(workModel) ?? 0) + 1)
-    spellingsByKey.set(textKey(workModel), spellings)
+  for (const raw of values) {
+    const value = raw?.replace(/\s+/g, ' ').trim()
+    if (!value) continue
+    const spellings = spellingsByKey.get(textKey(value)) ?? new Map<string, number>()
+    spellings.set(value, (spellings.get(value) ?? 0) + 1)
+    spellingsByKey.set(textKey(value), spellings)
   }
   const labels = [...spellingsByKey.values()].map(
     (spellings) => [...spellings].sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : a > b ? 1 : 0))[0][0],
   )
   return labels.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }))
+}
+
+export function workModelOptions(cards: BoardCard[]): string[] {
+  return freeTextOptions(cards.map((card) => card.workModel))
+}
+
+export function countryOptions(cards: BoardCard[]): string[] {
+  return freeTextOptions(cards.map((card) => card.country))
+}
+
+// The option currently matching a selected free-text value (same identity as
+// the filter), or null once no ticket carries it any more.
+export function resolveFreeTextOption(options: string[], selected: string | null): string | null {
+  if (selected === null) return null
+  return options.find((option) => textKey(option) === textKey(selected)) ?? null
 }
 
 // Calendar date (in the browser's local time zone) of a Job's discoveredAt.
@@ -107,10 +138,12 @@ export function filterCards(cards: BoardCard[], filters: BoardFilters, now: Date
   if (!hasActiveFilters(filters)) return cards
   const wantedCompany = filters.company ? textKey(filters.company) : null
   const wantedWorkModel = filters.workModel ? textKey(filters.workModel) : null
+  const wantedCountry = filters.country ? textKey(filters.country) : null
   const range = effectiveDateRange(filters, now)
   return cards.filter((card) => {
     if (wantedCompany !== null && textKey(card.companyName ?? '') !== wantedCompany) return false
     if (wantedWorkModel !== null && textKey(card.workModel ?? '') !== wantedWorkModel) return false
+    if (wantedCountry !== null && textKey(card.country ?? '') !== wantedCountry) return false
     if (filters.starred && !card.starred) return false
     const date = localDateKey(card.discoveredAt)
     if (range.from && date < range.from) return false

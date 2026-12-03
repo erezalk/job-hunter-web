@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Box, Button, TextField } from '@mui/material'
 import type { Job, JobRequest } from '../api/jobs'
-import { CURRENCY_OPTIONS, WORK_MODEL_OPTIONS, useLocationSuggestions } from './jobFieldOptions'
+import { CURRENCY_OPTIONS, WORK_MODEL_OPTIONS, usePlaceSuggestions } from './jobFieldOptions'
 import { SuggestField } from './SuggestField'
 
 export type JobFieldErrors = Partial<Record<keyof JobRequest, string>>
@@ -15,7 +15,8 @@ function validate(form: FormState): JobFieldErrors {
   if (!form.title.trim()) errors.title = 'Title is required'
   else if (form.title.length > 255) errors.title = 'At most 255 characters'
   if (form.companyName.length > 255) errors.companyName = 'At most 255 characters'
-  if (form.location.length > 255) errors.location = 'At most 255 characters'
+  if (form.country.length > 255) errors.country = 'At most 255 characters'
+  if (form.city.length > 255) errors.city = 'At most 255 characters'
   if (form.workModel.length > 100) errors.workModel = 'At most 100 characters'
   if (form.url.length > 1000) errors.url = 'At most 1000 characters'
   else if (!URL_PATTERN.test(form.url.trim())) errors.url = 'Enter a valid http(s) URL'
@@ -33,7 +34,8 @@ function validate(form: FormState): JobFieldErrors {
 interface FormState {
   title: string
   companyName: string
-  location: string
+  country: string
+  city: string
   workModel: string
   url: string
   salaryMin: string
@@ -47,7 +49,8 @@ function fromJob(job: Job): FormState {
   return {
     title: job.title,
     companyName: job.companyName ?? '',
-    location: job.location ?? '',
+    country: job.country ?? '',
+    city: job.city ?? '',
     workModel: job.workModel ?? '',
     url: job.url ?? '',
     salaryMin: job.salaryMin != null ? String(job.salaryMin) : '',
@@ -62,7 +65,8 @@ function toRequest(form: FormState): JobRequest {
   return {
     title: form.title,
     companyName: form.companyName,
-    location: form.location,
+    country: form.country,
+    city: form.city,
     workModel: form.workModel,
     url: form.url.trim(),
     salaryMin: form.salaryMin !== '' ? Number(form.salaryMin) : undefined,
@@ -92,7 +96,7 @@ export function JobInfoEditForm({
   const [form, setForm] = useState<FormState>(() => fromJob(job))
   const [clientErrors, setClientErrors] = useState<JobFieldErrors>({})
   const errors = { ...serverErrors, ...clientErrors }
-  const locations = useLocationSuggestions()
+  const places = usePlaceSuggestions()
 
   function set(field: keyof FormState, value: string) {
     setForm((current) => ({ ...current, [field]: value }))
@@ -143,7 +147,8 @@ export function JobInfoEditForm({
       {field('title', 'Title', { required: true })}
       {field('companyName', 'Company')}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, '& > *': { flex: '1 1 140px' } }}>
-        {suggest('location', 'Location', locations)}
+        {suggest('country', 'Country', places.countries)}
+        {suggest('city', 'City', places.cities)}
         {suggest('workModel', 'Work model', WORK_MODEL_OPTIONS)}
       </Box>
       {field('url', 'Job URL')}

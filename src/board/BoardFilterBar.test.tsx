@@ -10,6 +10,7 @@ function renderBar(filters: BoardFilters, handlers: { onChange?: (f: BoardFilter
       filters={filters}
       companies={['Acme']}
       workModels={['Hybrid', 'Remote']}
+      countries={['Germany', 'Israel']}
       shownCount={1}
       totalCount={2}
       onChange={handlers.onChange ?? vi.fn()}
@@ -109,10 +110,54 @@ describe('BoardFilterBar work model selector', () => {
 
   it('offers only All work models when no ticket has a work model', async () => {
     render(
-      <BoardFilterBar filters={EMPTY_FILTERS} companies={[]} workModels={[]} shownCount={0} totalCount={0} onChange={vi.fn()} onClear={vi.fn()} />,
+      <BoardFilterBar filters={EMPTY_FILTERS} companies={[]} workModels={[]} countries={[]} shownCount={0} totalCount={0} onChange={vi.fn()} onClear={vi.fn()} />,
     )
     await userEvent.click(workModelBox())
     const labels = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
     expect(labels).toEqual(['All work models'])
+  })
+})
+
+describe('BoardFilterBar country selector', () => {
+  const countryBox = () => screen.getByRole('combobox', { name: 'Country' })
+
+  it('sits alongside the other filters: after Work model and before Starred', () => {
+    renderBar(EMPTY_FILTERS)
+    const workModel = screen.getByRole('combobox', { name: 'Work model' })
+    const starred = screen.getByRole('button', { name: 'Show only starred jobs' })
+    expect(workModel.compareDocumentPosition(countryBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(countryBox().compareDocumentPosition(starred) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('defaults to All countries and offers exactly the given values after it', async () => {
+    renderBar(EMPTY_FILTERS)
+    expect(countryBox()).toHaveTextContent('All countries')
+    await userEvent.click(countryBox())
+    const labels = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toEqual(['All countries', 'Germany', 'Israel'])
+  })
+
+  it('selecting a country applies it and keeps the other filters', async () => {
+    const onChange = vi.fn()
+    const current = { ...EMPTY_FILTERS, company: 'Acme', workModel: 'Remote', starred: true }
+    renderBar(current, { onChange })
+    await userEvent.click(countryBox())
+    await userEvent.click(screen.getByRole('option', { name: 'Germany' }))
+    expect(onChange).toHaveBeenCalledWith({ ...current, country: 'Germany' })
+  })
+
+  it('selecting All countries removes the restriction', async () => {
+    const onChange = vi.fn()
+    renderBar({ ...EMPTY_FILTERS, country: 'Israel' }, { onChange })
+    expect(countryBox()).toHaveTextContent('Israel')
+    await userEvent.click(countryBox())
+    await userEvent.click(screen.getByRole('option', { name: 'All countries' }))
+    expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, country: null })
+  })
+
+  it('a selected country counts as active: Clear filters and the count are shown', () => {
+    renderBar({ ...EMPTY_FILTERS, country: 'Germany' })
+    expect(screen.getByRole('button', { name: /clear filters/i })).toBeInTheDocument()
+    expect(screen.getByText('Filtered: showing 1 of 2 jobs')).toBeInTheDocument()
   })
 })

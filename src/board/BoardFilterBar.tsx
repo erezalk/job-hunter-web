@@ -11,6 +11,7 @@ export function BoardFilterBar({
   filters,
   companies,
   workModels,
+  countries,
   shownCount,
   totalCount,
   onChange,
@@ -20,6 +21,8 @@ export function BoardFilterBar({
   companies: string[]
   // Distinct work models present on the Board's tickets (never a fixed list).
   workModels: string[]
+  // Distinct countries present on the Board's tickets (never a fixed list).
+  countries: string[]
   shownCount: number
   totalCount: number
   onChange: (filters: BoardFilters) => void
@@ -98,6 +101,22 @@ export function BoardFilterBar({
         {workModels.map((workModel) => (
           <MenuItem key={workModel} value={workModel}>
             {workModel}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        size="small"
+        label="Country"
+        value={filters.country ?? ''}
+        onChange={(e) => onChange({ ...filters, country: e.target.value === '' ? null : e.target.value })}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        sx={{ width: { xs: '100%', sm: 180 } }}
+      >
+        <MenuItem value="">All countries</MenuItem>
+        {countries.map((country) => (
+          <MenuItem key={country} value={country}>
+            {country}
           </MenuItem>
         ))}
       </TextField>

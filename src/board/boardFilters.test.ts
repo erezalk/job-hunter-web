@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardCard } from '../api/board'
-import { EMPTY_FILTERS, effectiveDateRange, filterCards, hasActiveFilters, workModelOptions, type BoardFilters } from './boardFilters'
+import {
+  EMPTY_FILTERS,
+  countryOptions,
+  effectiveDateRange,
+  filterCards,
+  hasActiveFilters,
+  resolveFreeTextOption,
+  workModelOptions,
+  type BoardFilters,
+} from './boardFilters'
 
 // All dates are built from LOCAL calendar components, so the tests behave the
 // same in any timezone the suite runs in. "Today" is fixed: Oct 10, 2026.
@@ -14,7 +23,7 @@ function card(overrides: Partial<BoardCard> & { at: Date }): BoardCard {
     jobId: 1,
     title: 'Engineer',
     companyName: 'Acme',
-    location: null,
+    country: null, city: null,
     workModel: null,
     statusCode: 'NEW',
     starred: false,
@@ -228,6 +237,87 @@ describe('work model filtering', () => {
   it('keeps the persisted order and never mutates the cards', () => {
     const snapshot = JSON.stringify(all)
     expect(ids(filterCards(all, filters({ workModel: 'remote' }), NOW))).toEqual([remote.applicationId, remoteLower.applicationId])
+    expect(JSON.stringify(all)).toBe(snapshot)
+  })
+})
+
+describe('country options (derived from the tickets)', () => {
+  it('lists each distinct country once (case/whitespace-insensitive), alphabetically, from every status', () => {
+    const at = day(10, 1)
+    const cards = [
+      card({ at, country: 'Israel' }),
+      card({ at, country: 'Germany', statusCode: 'LOW_MATCH' }),
+      card({ at, country: ' germany ' }),
+      card({ at, country: 'Germany', statusCode: 'ARCHIVED' }),
+      card({ at, country: 'Netherlands', statusCode: 'REJECTED' }),
+    ]
+    expect(countryOptions(cards)).toEqual(['Germany', 'Israel', 'Netherlands'])
+  })
+
+  it('tickets without a country (null, empty, blank) add no option; city and work model play no part', () => {
+    const at = day(10, 1)
+    const cards = [card({ at, city: 'Berlin' }), card({ at, country: '' }), card({ at, country: '   ', workModel: 'Remote' })]
+    expect(countryOptions(cards)).toEqual([])
+  })
+
+  it('a selection resolves to the current label of its value, or null once no ticket has it', () => {
+    expect(resolveFreeTextOption(['Germany', 'Israel'], 'germany')).toBe('Germany')
+    expect(resolveFreeTextOption(['Germany'], 'Israel')).toBeNull()
+    expect(resolveFreeTextOption(['Germany'], null)).toBeNull()
+  })
+})
+
+describe('country filtering', () => {
+  const germany = card({ at: day(10, 8), country: 'Germany', city: 'Berlin' })
+  const germanyLower = card({ at: day(10, 8), country: ' germany ', city: 'Munich', statusCode: 'LOW_MATCH' })
+  const israel = card({ at: day(10, 8), country: 'Israel', city: 'Tel Aviv', statusCode: 'REJECTED' })
+  const cityOnly = card({ at: day(10, 8), city: 'Berlin' })
+  const none = card({ at: day(10, 8) })
+  const all = [germany, israel, cityOnly, none, germanyLower]
+
+  it('All countries (the default) shows every job, including jobs with an empty country', () => {
+    expect(EMPTY_FILTERS.country).toBeNull()
+    expect(filterCards(all, EMPTY_FILTERS, NOW)).toEqual(all)
+    expect(filterCards(all, filters({ country: null }), NOW)).toEqual(all)
+  })
+
+  it('a selected country keeps only its jobs (case/whitespace-insensitive), across every status', () => {
+    expect(ids(filterCards(all, filters({ country: 'Germany' }), NOW))).toEqual([germany.applicationId, germanyLower.applicationId])
+    expect(ids(filterCards(all, filters({ country: 'Israel' }), NOW))).toEqual([israel.applicationId])
+  })
+
+  it('a job with only a city (empty country) is hidden by a selected country, never matched by its city', () => {
+    expect(ids(filterCards(all, filters({ country: 'Berlin' }), NOW))).toEqual([])
+    expect(ids(filterCards(all, filters({ country: 'Germany' }), NOW))).not.toContain(cityOnly.applicationId)
+  })
+
+  it('counts as an active filter only when a value is selected', () => {
+    expect(hasActiveFilters(filters({ country: 'Germany' }))).toBe(true)
+    expect(hasActiveFilters(filters({ country: null }))).toBe(false)
+  })
+
+  it('combines with Company, Work model, Date and Starred using AND', () => {
+    const match = card({ at: day(10, 8), companyName: 'Acme', country: 'Germany', workModel: 'Remote', starred: true })
+    const wrongCountry = card({ at: day(10, 8), companyName: 'Acme', country: 'Israel', workModel: 'Remote', starred: true })
+    const noCountry = card({ at: day(10, 8), companyName: 'Acme', workModel: 'Remote', starred: true })
+    const wrongCompany = card({ at: day(10, 8), companyName: 'Other', country: 'Germany', workModel: 'Remote', starred: true })
+    const wrongModel = card({ at: day(10, 8), companyName: 'Acme', country: 'Germany', workModel: 'Hybrid', starred: true })
+    const notStarred = card({ at: day(10, 8), companyName: 'Acme', country: 'Germany', workModel: 'Remote' })
+    const tooOld = card({ at: day(8, 1), companyName: 'Acme', country: 'Germany', workModel: 'Remote', starred: true })
+    const cards = [wrongCountry, noCountry, wrongCompany, wrongModel, notStarred, tooOld, match]
+    const active = filters({ company: 'Acme', workModel: 'Remote', country: 'Germany', datePreset: 'LAST_30', starred: true })
+    expect(ids(filterCards(cards, active, NOW))).toEqual([match.applicationId])
+    expect(ids(filterCards(cards, filters({ country: 'Germany', workModel: 'Remote' }), NOW))).toEqual([
+      wrongCompany.applicationId,
+      notStarred.applicationId,
+      tooOld.applicationId,
+      match.applicationId,
+    ])
+  })
+
+  it('keeps the persisted order and never mutates the cards', () => {
+    const snapshot = JSON.stringify(all)
+    filterCards(all, filters({ country: 'germany' }), NOW)
     expect(JSON.stringify(all)).toBe(snapshot)
   })
 })
