@@ -7,7 +7,9 @@ export interface Job {
   title: string
   description: string | null
   descriptionDiscarded: boolean
-  location: string | null
+  // Independent, optional free text (null = empty).
+  country: string | null
+  city: string | null
   workModel: string | null
   url: string | null
   salaryMin: number | null
@@ -25,7 +27,8 @@ export interface JobRequest {
   title: string
   companyName?: string
   description?: string
-  location?: string
+  country?: string
+  city?: string
   workModel?: string
   url?: string
   salaryMin?: number

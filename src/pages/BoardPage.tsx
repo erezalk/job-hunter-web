@@ -28,6 +28,8 @@ import {
   hasActiveFilters,
   resolveCompanyOption,
   workModelOptions,
+  countryOptions,
+  resolveFreeTextOption,
   type BoardFilters,
 } from '../board/boardFilters'
 import { BOARD_COLUMNS, DEFAULT_VISIBLE_COLUMN_CODES } from '../board/boardColumns'
@@ -163,17 +165,20 @@ export function BoardPage() {
   const allCards = boardQuery.data ?? []
   const companies = companyOptions(allCards)
   const workModels = workModelOptions(allCards)
-  // The selected work model follows its option's current label; once no ticket
-  // carries it, it resets to All work models. State is updated too, so an old
-  // selection cannot silently come back when a later ticket uses that value.
-  const selectedWorkModel = filters.workModel && (workModels.find((o) => o.toLowerCase() === filters.workModel?.toLowerCase()) ?? null)
-  if (boardQuery.data && selectedWorkModel !== filters.workModel) {
-    setFilters((current) => ({ ...current, workModel: selectedWorkModel }))
+  const countries = countryOptions(allCards)
+  // The selected work model and country follow their option's current label;
+  // once no ticket carries the value, they reset to All. State is updated too,
+  // so an old selection cannot silently come back when a later ticket uses that value.
+  const selectedWorkModel = resolveFreeTextOption(workModels, filters.workModel)
+  const selectedCountry = resolveFreeTextOption(countries, filters.country)
+  if (boardQuery.data && (selectedWorkModel !== filters.workModel || selectedCountry !== filters.country)) {
+    setFilters((current) => ({ ...current, workModel: selectedWorkModel, country: selectedCountry }))
   }
   const activeFilters: BoardFilters = {
     ...filters,
     company: filters.company !== null && companies.includes(filters.company) ? filters.company : null,
     workModel: selectedWorkModel,
+    country: selectedCountry,
   }
   const filtered = filterCards(allCards, activeFilters)
   const filtersActive = hasActiveFilters(activeFilters)
@@ -210,6 +215,7 @@ export function BoardPage() {
           filters={activeFilters}
           companies={companies}
           workModels={workModels}
+          countries={countries}
           shownCount={shownCount}
           totalCount={totalCount}
           onChange={setFilters}

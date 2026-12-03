@@ -34,7 +34,7 @@ const SETTINGS = {
   anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
 }
 const CARD = {
-  applicationId: 1, jobId: 10, companyName: 'Acme', title: 'Alpha Role', location: null, workModel: null, fitScore: null,
+  applicationId: 1, jobId: 10, companyName: 'Acme', title: 'Alpha Role', country: null, city: null, workModel: null, fitScore: null,
   statusCode: 'NEW', starred: false, discoveredAt: NOW, createdAt: NOW,
 }
 
