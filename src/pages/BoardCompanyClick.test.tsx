@@ -10,6 +10,7 @@ import * as jobsApi from '../api/jobs'
 import * as settingsApi from '../api/settings'
 import { resolveCompanyOption } from '../board/boardFilters'
 import { TicketDrawerProvider } from '../board/TicketDrawerContext'
+import { applicationStatus, APPLICATION_STATUSES } from '../test/applicationStatuses'
 import { BoardPage } from './BoardPage'
 
 const NOW = new Date().toISOString()
@@ -59,6 +60,7 @@ async function openTicket(title: string) {
 describe('clicking the company in the Ticket Drawer', () => {
   beforeEach(() => {
     vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue(CARDS)
+    vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
     vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
       theme: 'SYSTEM',
       timezone: 'UTC',
@@ -76,7 +78,7 @@ describe('clicking the company in the Ticket Drawer', () => {
         jobId: c.jobId,
         jobTitle: c.title,
         userId: 1,
-        status: { code: 'NEW', label: 'New', sortOrder: 1, terminal: false },
+        status: applicationStatus('NEW'),
         appliedAt: null,
         notes: null,
         starred: c.starred,

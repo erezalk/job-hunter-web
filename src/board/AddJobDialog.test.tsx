@@ -3,8 +3,10 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as applicationsApi from '../api/applications'
 import type { Application } from '../api/applications'
 import * as boardApi from '../api/board'
+import { APPLICATION_STATUSES } from '../test/applicationStatuses'
 import { AddJobDialog } from './AddJobDialog'
 
 function apiError(status: number, data: unknown): AxiosError {
@@ -29,11 +31,12 @@ function renderDialog() {
 async function fillAndSubmit() {
   await userEvent.type(screen.getByLabelText(/Title/), 'Backend Engineer')
   await userEvent.type(screen.getByLabelText(/Job URL/), 'linkedin.com/jobs/123')
-  await userEvent.click(screen.getByRole('button', { name: 'Add & track in New' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Add & track in New' }))
 }
 
 beforeEach(() => {
   vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue([])
+  vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -90,5 +93,16 @@ describe('Add Job validation errors', () => {
 
     expect(await screen.findByText('This job is already on your Board.')).toBeInTheDocument()
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Add Job button', () => {
+  it("names the column new jobs land in as the user named it", async () => {
+    vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(
+      APPLICATION_STATUSES.map((s) => (s.code === 'NEW' ? { ...s, label: 'Inbox' } : s)),
+    )
+    renderDialog()
+
+    expect(await screen.findByRole('button', { name: 'Add & track in Inbox' })).toBeInTheDocument()
   })
 })

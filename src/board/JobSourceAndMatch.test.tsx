@@ -121,7 +121,7 @@ describe('Add Job dialog', () => {
     expect(screen.queryByLabelText(/fit|match|gap/i)).not.toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText(/^Title/), 'Some Role')
-    await userEvent.click(screen.getByRole('button', { name: /Add & track in New/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Add & track/ }))
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1))
     expect(add.mock.calls[0]![0]).not.toHaveProperty('source')
   })

@@ -43,7 +43,7 @@ import { fetchJob, updateJob, type JobRequest } from '../api/jobs'
 import { aiErrorMessage } from '../api/aiErrors'
 import { evaluateJobMatch, fetchJobMatch } from '../api/jobmatch'
 import { fetchSettings } from '../api/settings'
-import { BOARD_COLUMNS } from './boardColumns'
+import { statusLabel, useApplicationStatuses } from './boardColumns'
 import { StarButton } from './StarButton'
 import { useStarToggle } from './useStarToggle'
 import { CollapsibleDescription } from './CollapsibleDescription'
@@ -54,10 +54,6 @@ import { JobMetaLine } from './JobMetaLine'
 import { StageDialog } from './StageDialog'
 import { formatStageSchedule } from './stageTime'
 import { UPCOMING_STAGES_QUERY_KEY } from '../upcoming/upcomingStages'
-
-function statusLabel(code: string): string {
-  return BOARD_COLUMNS.find((c) => c.code === code)?.label ?? code
-}
 
 function StageItem({
   stage,
@@ -203,6 +199,7 @@ function TicketDrawerContent({
   // Which Board columns are currently visible — needed to know whether a
   // status change moves this ticket off-screen (see changeStatusMutation).
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
+  const statuses = useApplicationStatuses().data
 
   const [notes, setNotes] = useState('')
   const [stageDialogOpen, setStageDialogOpen] = useState(false)
@@ -374,7 +371,7 @@ function TicketDrawerContent({
     <>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', pt: 1.25 }}>
         <Box>
-          {application && <Chip size="small" color="primary" label={statusLabel(application.status.code)} />}
+          {application && <Chip size="small" color="primary" label={statusLabel(statuses, application.status.code, application.status.label)} />}
           <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
             {job?.title ?? (loading ? 'Loading…' : '')}
           </Typography>
@@ -535,7 +532,7 @@ function TicketDrawerContent({
               disabled={changeStatusMutation.isPending}
               onChange={(e) => changeStatusMutation.mutate(e.target.value)}
             >
-              {BOARD_COLUMNS.map((column) => (
+              {(statuses ?? [application.status]).map((column) => (
                 <MenuItem key={column.code} value={column.code}>
                   {column.label}
                 </MenuItem>

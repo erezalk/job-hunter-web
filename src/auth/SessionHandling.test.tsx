@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import App from '../App'
 import { apiClient } from '../api/client'
+import { APPLICATION_STATUSES } from '../test/applicationStatuses'
 import { ThemeModeProvider } from '../theme/ThemeModeProvider'
 import { AuthProvider } from './AuthContext'
 
@@ -42,6 +43,7 @@ function loggedInBackend() {
   routes = {
     'GET /api/auth/me': { status: 200, data: USER },
     'GET /api/board': { status: 200, data: [CARD] },
+    'GET /api/application-statuses': { status: 200, data: APPLICATION_STATUSES },
     'GET /api/settings': { status: 200, data: SETTINGS },
     'GET /api/stages/upcoming': { status: 200, data: [] },
   }
@@ -151,6 +153,7 @@ describe('logging in', () => {
       'GET /api/auth/csrf': { status: 200 },
       'POST /api/auth/login': { status: 200, data: USER },
       'GET /api/board': { status: 200, data: [CARD] },
+    'GET /api/application-statuses': { status: 200, data: APPLICATION_STATUSES },
       'GET /api/settings': { status: 200, data: SETTINGS },
       'GET /api/stages/upcoming': { status: 200, data: [] },
     }
@@ -175,6 +178,7 @@ describe('settings while logged out', () => {
       'GET /api/auth/csrf': { status: 200 },
       'POST /api/auth/login': { status: 200, data: USER },
       'GET /api/board': { status: 200, data: [CARD] },
+    'GET /api/application-statuses': { status: 200, data: APPLICATION_STATUSES },
       'GET /api/settings': { status: 200, data: SETTINGS },
       'GET /api/stages/upcoming': { status: 200, data: [] },
     }
