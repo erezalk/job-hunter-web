@@ -45,7 +45,7 @@ function mockApis(upcoming: () => UpcomingStage[]) {
   vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
   vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
     theme: 'SYSTEM', timezone: 'UTC', visibleBoardStatuses: ['NEW'], minimumFitScore: 70, aiProvider: null, aiModel: null,
-    anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
+    anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false, calendarCompanyColors: true,
   })
   vi.spyOn(applicationsApi, 'fetchApplication').mockImplementation(async (id) => {
     const j = JOBS.find((x) => x.applicationId === id)!

@@ -45,7 +45,17 @@ const fakeAdapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => 
 
 export const SETTINGS = {
   theme: 'SYSTEM', timezone: 'UTC', visibleBoardStatuses: ['NEW'], minimumFitScore: 70, aiProvider: null, aiModel: null,
-  anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
+  anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false, calendarCompanyColors: true,
+}
+
+export const EMPTY_CALENDAR = {
+  today: '2026-12-08', timezone: 'UTC', companyColors: true,
+  weeks: [
+    { key: 'next', title: 'Next week', start: '2026-12-13' },
+    { key: 'current', title: 'This week', start: '2026-12-06' },
+    { key: 'previous', title: 'Last week', start: '2026-11-29' },
+  ],
+  events: [], idle: [], never: [], waiting: [],
 }
 
 export function loggedOutBackend() {
@@ -56,6 +66,7 @@ export function loggedOutBackend() {
     'GET /api/application-statuses': { status: 200, data: APPLICATION_STATUSES },
     'GET /api/settings': { status: 200, data: SETTINGS },
     'GET /api/stages/upcoming': { status: 200, data: [] },
+    'GET /api/calendar': { status: 200, data: EMPTY_CALENDAR },
   }
 }
 

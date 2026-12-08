@@ -55,6 +55,7 @@ import { placeLabel } from './jobFieldOptions'
 import { StageDialog } from './StageDialog'
 import { formatStageSchedule } from './stageTime'
 import { UPCOMING_STAGES_QUERY_KEY } from '../upcoming/upcomingStages'
+import { CALENDAR_QUERY_KEY } from '../api/calendar'
 
 function StageItem({
   stage,
@@ -108,10 +109,14 @@ function StageItem({
 export function TicketDrawer({
   applicationId,
   onClose,
+  overDialog = false,
   onFilterByCompany,
 }: {
   applicationId: number | null
   onClose: () => void
+  // Opened from a dialog: same z-index as dialogs, so it stacks above the one
+  // already open (later modals win) while its own dialogs still open above it.
+  overDialog?: boolean
   // When given, the company name becomes a link that asks the Board to filter by it.
   onFilterByCompany?: (companyName: string) => void
 }) {
@@ -128,6 +133,7 @@ export function TicketDrawer({
         anchor="right"
         open={applicationId !== null}
         onClose={onClose}
+        sx={overDialog ? { zIndex: (theme) => theme.zIndex.modal } : undefined}
         slotProps={{ transition: { onExited: () => setShownId(null) } }}
       >
         <Box sx={{ width: { xs: '100vw', sm: 560 }, p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -245,6 +251,8 @@ function TicketDrawerContent({
       }
       // A status change lands the ticket on top of its new column (server order).
       queryClient.invalidateQueries({ queryKey: ['board'] })
+      // The interview calendar shows tickets by column (Interview Process, Archived).
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
     },
     onError: () => setSnackbar('Failed to change status'),
   })
@@ -261,6 +269,7 @@ function TicketDrawerContent({
       queryClient.removeQueries({ queryKey: ['application', deletedId] })
       queryClient.removeQueries({ queryKey: ['applicationStages', deletedId] })
       queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: ['board'] })
     },
     onError: (err) => {
@@ -276,8 +285,9 @@ function TicketDrawerContent({
     mutationFn: (request: JobRequest) => updateJob(jobId!, request),
     onSuccess: (updated) => {
       queryClient.setQueryData(['job', jobId], updated)
-      // Title/company are shown in the upcoming-stages list.
+      // Title/company are shown in the upcoming-stages list and the interview calendar.
       queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: ['jobMatch', jobId] })
       queryClient.invalidateQueries({ queryKey: ['board'] })
       setEditingJob(false)
@@ -318,6 +328,7 @@ function TicketDrawerContent({
   function invalidateStages() {
     queryClient.invalidateQueries({ queryKey: ['applicationStages', applicationId] })
     queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+    queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
   }
 
   const createStageMutation = useMutation({

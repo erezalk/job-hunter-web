@@ -69,7 +69,7 @@ describe('clicking the company in the Ticket Drawer', () => {
       aiProvider: null,
       aiModel: null,
       anthropicApiKeyConfigured: false,
-      geminiApiKeyConfigured: false,
+      geminiApiKeyConfigured: false, calendarCompanyColors: true,
     })
     vi.spyOn(applicationsApi, 'fetchApplication').mockImplementation(async (id) => {
       const c = CARDS.find((x) => x.applicationId === id)!

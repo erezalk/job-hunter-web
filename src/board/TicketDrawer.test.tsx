@@ -51,7 +51,7 @@ const openedTicket = (title: string) => screen.findByRole('heading', { name: tit
 beforeEach(() => {
   vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
     theme: 'SYSTEM', timezone: 'UTC', visibleBoardStatuses: ['NEW', 'CV_SENT'], minimumFitScore: 70, aiProvider: null,
-    aiModel: null, anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
+    aiModel: null, anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false, calendarCompanyColors: true,
   })
   vi.spyOn(applicationsApi, 'fetchApplication').mockImplementation(async (id) => application(id))
   vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)

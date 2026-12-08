@@ -99,7 +99,7 @@ export function StageDialog({
         />
         <TextField
           label="Outcome"
-          placeholder="e.g. Passed, Waiting for feedback"
+          placeholder="e.g. Passed, Waiting for feedback, Cancelled (shown dashed in the calendar)"
           fullWidth
           value={form.outcome ?? ''}
           onChange={(e) => setForm({ ...form, outcome: e.target.value })}

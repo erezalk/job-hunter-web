@@ -32,7 +32,7 @@ const NOW = new Date().toISOString()
 const USER = { id: 1, email: 'me@example.com', fullName: 'Me' }
 const SETTINGS = {
   theme: 'DARK', timezone: 'UTC', visibleBoardStatuses: ['NEW'], minimumFitScore: 70, aiProvider: null, aiModel: null,
-  anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
+  anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false, calendarCompanyColors: true,
 }
 const CARD = {
   applicationId: 1, jobId: 10, companyName: 'Acme', title: 'Alpha Role', country: null, city: null, workModel: null, fitScore: null,

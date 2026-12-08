@@ -50,7 +50,7 @@ function mockSettings(visibleBoardStatuses: string[]) {
     aiProvider: null,
     aiModel: null,
     anthropicApiKeyConfigured: false,
-    geminiApiKeyConfigured: false,
+    geminiApiKeyConfigured: false, calendarCompanyColors: true,
   })
 }
 

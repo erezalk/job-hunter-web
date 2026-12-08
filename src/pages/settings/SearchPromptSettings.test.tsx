@@ -291,7 +291,7 @@ describe('Job Search tab in the app', () => {
 
     await screen.findByRole('tab', { name: 'Job Search' })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Appearance', 'Board', 'AI Matching', 'Job Search', 'Claude / MCP', 'Data', 'Account',
+      'Appearance', 'Board', 'Calendar', 'AI Matching', 'Job Search', 'Claude / MCP', 'Data', 'Account',
     ])
     expect(screen.queryByRole('tab', { name: 'Job Discovery' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Search Prompt' })).not.toBeInTheDocument()

@@ -15,6 +15,7 @@ import { AiConnectorSettings } from './settings/AiConnectorSettings'
 import { aiErrorMessage, aiMessageForCode } from '../api/aiErrors'
 import { AppearanceSettings } from './settings/AppearanceSettings'
 import { BoardSettings } from './settings/BoardSettings'
+import { CalendarSettings } from './settings/CalendarSettings'
 import { ColumnNamesSettings } from './settings/ColumnNamesSettings'
 import { McpIntegrationSettings } from './settings/McpIntegrationSettings'
 import { JobSearchSettings } from './settings/JobSearchSettings'
@@ -24,6 +25,7 @@ import { SettingsCategoryNav } from './settings/SettingsCategoryNav'
 import type { SettingsCategory } from './settings/settingsCategories'
 import { useConfirmLeave } from '../navigation/unsavedChangesContext'
 import { useApplicationStatuses } from '../board/boardColumns'
+import { CALENDAR_QUERY_KEY } from '../api/calendar'
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err) && err.response?.data?.message) {
@@ -71,6 +73,7 @@ export function SettingsPage() {
       queryClient.setQueryData(['settings'], data)
       setForm(data)
       queryClient.invalidateQueries({ queryKey: ['board'] })
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
       setSnackbar('Settings saved')
     },
     onError: (err) => setSnackbar(extractErrorMessage(err, 'Failed to save settings')),
@@ -157,6 +160,14 @@ export function SettingsPage() {
     updateForm({ aiProvider: provider, aiModel: provider === form.aiProvider ? form.aiModel : '' })
   }
 
+  function leaveCategory(next: SettingsCategory) {
+    // Leaving the Calendar tab discards its unsaved switch, as the leave prompt said.
+    if (category === 'calendar' && settingsQuery.data) {
+      updateForm({ calendarCompanyColors: settingsQuery.data.calendarCompanyColors })
+    }
+    setCategory(next)
+  }
+
   if (settingsQuery.isLoading || !form) {
     return <Typography color="text.secondary">Loading settings…</Typography>
   }
@@ -171,8 +182,8 @@ export function SettingsPage() {
         Settings
       </Typography>
 
-      {/* A tab with unsaved changes (Job Search's Search Prompt, Board's column names) asks before it is left. */}
-      <SettingsCategoryNav value={category} onChange={(next) => confirmLeave(() => setCategory(next))} />
+      {/* A tab with unsaved changes (Job Search's Search Prompt, Board's column names, Calendar) asks before it is left. */}
+      <SettingsCategoryNav value={category} onChange={(next) => confirmLeave(() => leaveCategory(next))} />
 
       {/* Job Search gets more room for the long prompt editor; every other tab keeps the narrow form width. */}
       <Box sx={{ maxWidth: category === 'jobSearch' ? 960 : 560 }}>
@@ -196,6 +207,16 @@ export function SettingsPage() {
             />
             <ColumnNamesSettings />
           </>
+        )}
+
+        {category === 'calendar' && (
+          <CalendarSettings
+            form={form}
+            saved={settingsQuery.data}
+            onChange={updateForm}
+            onSave={() => saveMutation.mutate(form)}
+            saving={saveMutation.isPending}
+          />
         )}
 
         {category === 'ai' && (
