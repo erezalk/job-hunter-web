@@ -15,6 +15,7 @@ import { AiConnectorSettings } from './settings/AiConnectorSettings'
 import { aiErrorMessage, aiMessageForCode } from '../api/aiErrors'
 import { AppearanceSettings } from './settings/AppearanceSettings'
 import { BoardSettings } from './settings/BoardSettings'
+import { ColumnNamesSettings } from './settings/ColumnNamesSettings'
 import { McpIntegrationSettings } from './settings/McpIntegrationSettings'
 import { JobSearchSettings } from './settings/JobSearchSettings'
 import { DataSettings } from './settings/DataSettings'
@@ -22,6 +23,7 @@ import { AccountSettings } from './settings/AccountSettings'
 import { SettingsCategoryNav } from './settings/SettingsCategoryNav'
 import type { SettingsCategory } from './settings/settingsCategories'
 import { useConfirmLeave } from '../navigation/unsavedChangesContext'
+import { useApplicationStatuses } from '../board/boardColumns'
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err) && err.response?.data?.message) {
@@ -47,6 +49,7 @@ function hasAiConfiguration(saved: Settings | undefined): boolean {
 export function SettingsPage() {
   const queryClient = useQueryClient()
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
+  const statusesQuery = useApplicationStatuses()
   const [form, setForm] = useState<Settings | null>(null)
   const [category, setCategory] = useState<SettingsCategory>('appearance')
   const [snackbar, setSnackbar] = useState<string | null>(null)
@@ -168,7 +171,7 @@ export function SettingsPage() {
         Settings
       </Typography>
 
-      {/* A tab with unsaved changes (the Job Search tab's Search Prompt) asks before it is left. */}
+      {/* A tab with unsaved changes (Job Search's Search Prompt, Board's column names) asks before it is left. */}
       <SettingsCategoryNav value={category} onChange={(next) => confirmLeave(() => setCategory(next))} />
 
       {/* Job Search gets more room for the long prompt editor; every other tab keeps the narrow form width. */}
@@ -183,12 +186,16 @@ export function SettingsPage() {
         )}
 
         {category === 'board' && (
-          <BoardSettings
-            visibleBoardStatuses={form.visibleBoardStatuses}
-            onToggleColumn={toggleBoardColumn}
-            onSave={() => saveMutation.mutate(form)}
-            saving={saveMutation.isPending}
-          />
+          <>
+            <BoardSettings
+              columns={statusesQuery.data}
+              visibleBoardStatuses={form.visibleBoardStatuses}
+              onToggleColumn={toggleBoardColumn}
+              onSave={() => saveMutation.mutate(form)}
+              saving={saveMutation.isPending}
+            />
+            <ColumnNamesSettings />
+          </>
         )}
 
         {category === 'ai' && (

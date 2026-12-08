@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as applicationsApi from '../api/applications'
 import * as boardApi from '../api/board'
 import type { BoardCard } from '../api/board'
 import * as settingsApi from '../api/settings'
 import { TicketDrawerProvider } from '../board/TicketDrawerContext'
+import { APPLICATION_STATUSES } from '../test/applicationStatuses'
 import { BoardPage } from './BoardPage'
 
 const NOW = new Date().toISOString()
@@ -41,6 +43,7 @@ const CARDS = [
 const ALL_TITLES = CARDS.map((c) => c.title)
 
 function mockSettings(visibleBoardStatuses: string[]) {
+  vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
   vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
     theme: 'SYSTEM',
     timezone: 'UTC',

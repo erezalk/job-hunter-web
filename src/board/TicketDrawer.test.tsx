@@ -9,6 +9,8 @@ import * as jobMatchApi from '../api/jobmatch'
 import type { JobMatch } from '../api/jobmatch'
 import * as jobsApi from '../api/jobs'
 import * as settingsApi from '../api/settings'
+import { applicationStatus, APPLICATION_STATUSES } from '../test/applicationStatuses'
+import { dateTimeValue, setDateTime } from '../test/dateTimeField'
 import { TicketDrawer } from './TicketDrawer'
 
 // Ticket A = application 1 / job 10, ticket B = application 2 / job 20.
@@ -17,7 +19,7 @@ const TITLES: Record<number, string> = { 1: 'Alpha Role', 2: 'Beta Role' }
 
 function application(id: number, overrides: Partial<Application> = {}): Application {
   return {
-    id, jobId: id * 10, jobTitle: TITLES[id], userId: 1, status: { code: 'NEW', label: 'New', sortOrder: 1, terminal: false },
+    id, jobId: id * 10, jobTitle: TITLES[id], userId: 1, status: applicationStatus('NEW'),
     appliedAt: null, notes: null, starred: false, createdAt: NOW, updatedAt: NOW, ...overrides,
   }
 }
@@ -52,6 +54,7 @@ beforeEach(() => {
     aiModel: null, anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
   })
   vi.spyOn(applicationsApi, 'fetchApplication').mockImplementation(async (id) => application(id))
+  vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
   vi.spyOn(applicationsApi, 'fetchApplicationStages').mockResolvedValue([])
   vi.spyOn(jobMatchApi, 'fetchJobMatch').mockResolvedValue(null)
   vi.spyOn(jobsApi, 'fetchJob').mockImplementation(async (jobId) => ({
@@ -109,7 +112,7 @@ describe('switching tickets in the Ticket Drawer', () => {
 
     drawer.open(2)
     await openedTicket('Beta Role')
-    pending.resolve(application(1, { status: { code: 'CV_SENT', label: 'CV Sent', sortOrder: 2, terminal: false }, notes: 'A notes' }))
+    pending.resolve(application(1, { status: applicationStatus('CV_SENT'), notes: 'A notes' }))
 
     await waitFor(() => expect(drawer.client.getQueryData<Application>(['application', 1])?.status.code).toBe('CV_SENT'))
     expect(drawer.client.getQueryData<Application>(['application', 2])?.id).toBe(2)
@@ -136,6 +139,23 @@ describe('switching tickets in the Ticket Drawer', () => {
   })
 })
 
+describe('column names in the Ticket Drawer', () => {
+  it("shows the user's own column names on the status chip and in the status picker, in board order", async () => {
+    const renamed = APPLICATION_STATUSES.map((s) => ({ ...s, label: s.code === 'NEW' ? 'Inbox' : s.code === 'OFFER' ? 'Got an offer' : s.label }))
+    vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue([...renamed].reverse())
+    // The embedded status may still carry the default name; the statuses list wins.
+    vi.spyOn(applicationsApi, 'fetchApplication').mockResolvedValue(application(1))
+    renderDrawer(1)
+    await openedTicket('Alpha Role')
+
+    const status = screen.getByRole('combobox', { name: 'Status' })
+    await waitFor(() => expect(status).toHaveTextContent('Inbox'))
+    expect(screen.getAllByText('Inbox')).toHaveLength(2) // chip + picker
+    await userEvent.click(status)
+    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(renamed.map((s) => s.label))
+  })
+})
+
 describe('editing job information', () => {
   const RICH_JOB: jobsApi.Job = {
     id: 10, companyId: 1, companyName: 'Acme', title: 'Alpha Role', description: 'Build Java services', descriptionDiscarded: false,
@@ -158,7 +178,7 @@ describe('editing job information', () => {
   it('saving only a new city keeps the AI match and all ticket data on screen after the refetch', async () => {
     vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue([])
     vi.spyOn(applicationsApi, 'fetchApplication').mockResolvedValue(application(1, {
-      status: { code: 'CV_SENT', label: 'CV Sent', sortOrder: 2, terminal: false }, notes: 'Call the recruiter', starred: true,
+      status: applicationStatus('CV_SENT'), notes: 'Call the recruiter', starred: true,
     }))
     vi.spyOn(applicationsApi, 'fetchApplicationStages').mockResolvedValue([STAGE])
     vi.spyOn(jobsApi, 'fetchJob').mockResolvedValue(RICH_JOB)
@@ -280,15 +300,15 @@ describe('stage times in the Ticket Drawer', () => {
     await screen.findByText('Phone screen')
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit stage' }))
-    expect(screen.getByLabelText('Ends at (optional)')).toHaveValue('')
-    fireEvent.change(screen.getByLabelText('Ends at (optional)'), { target: { value: '2026-10-29T14:00' } })
+    expect(dateTimeValue('Ends at (optional)')).toBe('')
+    setDateTime('Ends at (optional)', '2026-10-29T14:00')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(update).toHaveBeenCalledWith(1, 5, {
       name: 'Phone screen', scheduledAt: at(29, 13), scheduledEndAt: at(29, 14), interviewerNames: 'Dana', notes: 'Phone screen notes', outcome: 'Passed',
     })
-    await waitFor(() => expect(screen.queryByLabelText('Ends at (optional)')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Ends at (optional)' })).not.toBeInTheDocument())
     expect(await screen.findByText(/ – /)).toBeInTheDocument()
     expect(screen.getByText('Phone screen')).toBeInTheDocument()
     expect(screen.getByText('Interviewers: Dana')).toBeInTheDocument()
@@ -311,8 +331,8 @@ describe('stage times in the Ticket Drawer', () => {
     expect(await screen.findByText(/ – /)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit stage' }))
-    expect(screen.getByLabelText('Ends at (optional)')).toHaveValue('2026-10-29T14:00')
-    fireEvent.change(screen.getByLabelText('Ends at (optional)'), { target: { value: '' } })
+    expect(dateTimeValue('Ends at (optional)')).toBe('2026-10-29T14:00')
+    setDateTime('Ends at (optional)', '')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(update).toHaveBeenCalledWith(1, 5, expect.objectContaining({ scheduledEndAt: null })))
@@ -328,7 +348,7 @@ describe('stage times in the Ticket Drawer', () => {
     await openedTicket('Alpha Role')
     await userEvent.click(await screen.findByRole('button', { name: 'Edit stage' }))
 
-    fireEvent.change(screen.getByLabelText('Scheduled at'), { target: { value: '2026-10-29T15:00' } })
+    setDateTime('Scheduled at', '2026-10-29T15:00')
 
     expect(screen.getByText('End must be after the start')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
@@ -480,9 +500,9 @@ describe('long stage text in the Ticket Drawer', () => {
     expect(screen.getByText('Interviewers: Dana')).toBeInTheDocument()
     expect(screen.getByText(/ – /)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Edit stage' }))
-    expect(screen.getByLabelText('Ends at (optional)')).toHaveValue('2026-10-29T14:00')
+    expect(dateTimeValue('Ends at (optional)')).toBe('2026-10-29T14:00')
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByLabelText('Ends at (optional)')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Ends at (optional)' })).not.toBeInTheDocument())
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete stage' }))
     await waitFor(() => expect(remove).toHaveBeenCalledWith(1, 7))

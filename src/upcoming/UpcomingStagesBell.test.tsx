@@ -13,6 +13,7 @@ import * as settingsApi from '../api/settings'
 import { TicketDrawerProvider } from '../board/TicketDrawerContext'
 import { AppLayout } from '../layout/AppLayout'
 import { BoardPage } from '../pages/BoardPage'
+import { applicationStatus, APPLICATION_STATUSES } from '../test/applicationStatuses'
 import { UpcomingStagesBell } from './UpcomingStagesBell'
 
 vi.mock('../auth/AuthContext', () => ({
@@ -41,6 +42,7 @@ function upcomingStage(stageId: number, applicationId: number, name: string, sch
 function mockApis(upcoming: () => UpcomingStage[]) {
   vi.spyOn(applicationsApi, 'fetchUpcomingStages').mockImplementation(async () => upcoming())
   vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue(CARDS)
+  vi.spyOn(applicationsApi, 'fetchApplicationStatuses').mockResolvedValue(APPLICATION_STATUSES)
   vi.spyOn(settingsApi, 'fetchSettings').mockResolvedValue({
     theme: 'SYSTEM', timezone: 'UTC', visibleBoardStatuses: ['NEW'], minimumFitScore: 70, aiProvider: null, aiModel: null,
     anthropicApiKeyConfigured: false, geminiApiKeyConfigured: false,
@@ -48,7 +50,7 @@ function mockApis(upcoming: () => UpcomingStage[]) {
   vi.spyOn(applicationsApi, 'fetchApplication').mockImplementation(async (id) => {
     const j = JOBS.find((x) => x.applicationId === id)!
     return {
-      id, jobId: id * 10, jobTitle: j.title, userId: 1, status: { code: j.statusCode, label: j.statusCode, sortOrder: 1, terminal: false },
+      id, jobId: id * 10, jobTitle: j.title, userId: 1, status: applicationStatus(j.statusCode),
       appliedAt: null, notes: null, starred: false, createdAt: NOW_ISO, updatedAt: NOW_ISO,
     }
   })

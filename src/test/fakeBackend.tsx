@@ -7,6 +7,7 @@ import App from '../App'
 import { apiClient } from '../api/client'
 import { AuthProvider } from '../auth/AuthContext'
 import { ThemeModeProvider } from '../theme/ThemeModeProvider'
+import { APPLICATION_STATUSES } from './applicationStatuses'
 
 // A fake backend behind the real axios client (interceptors included): each
 // "METHOD /path" maps to a reply, or to a function returning one (possibly a
@@ -52,6 +53,7 @@ export function loggedOutBackend() {
     'GET /api/auth/me': { status: 401 },
     'GET /api/auth/csrf': { status: 200 },
     'GET /api/board': { status: 200, data: [] },
+    'GET /api/application-statuses': { status: 200, data: APPLICATION_STATUSES },
     'GET /api/settings': { status: 200, data: SETTINGS },
     'GET /api/stages/upcoming': { status: 200, data: [] },
   }
