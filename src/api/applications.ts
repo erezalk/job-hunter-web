@@ -1,8 +1,11 @@
 import { apiClient } from './client'
 
+// A status is a Board column. `label` is the user's own column name when they
+// set one in Settings → Board, otherwise the built-in `defaultLabel`.
 export interface ApplicationStatus {
   code: string
   label: string
+  defaultLabel: string
   sortOrder: number
   terminal: boolean
 }
@@ -62,6 +65,13 @@ export async function fetchApplication(id: number): Promise<Application> {
 
 export async function fetchApplicationStatuses(): Promise<ApplicationStatus[]> {
   const response = await apiClient.get<ApplicationStatus[]>('/api/application-statuses')
+  return response.data
+}
+
+// Replaces all custom column names: a code that is missing, blank or equal to
+// its default name goes back to the default. Returns the updated statuses.
+export async function updateApplicationStatusLabels(labels: Record<string, string>): Promise<ApplicationStatus[]> {
+  const response = await apiClient.put<ApplicationStatus[]>('/api/application-statuses/labels', { labels })
   return response.data
 }
 

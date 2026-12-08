@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import AddIcon from '@mui/icons-material/Add'
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined'
 import { Alert, Box, Button, Paper, Snackbar, Typography } from '@mui/material'
 import {
   DndContext,
@@ -18,6 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { moveApplication, type MoveRequest } from '../api/applications'
 import { fetchBoard, type BoardCard } from '../api/board'
+import { CALENDAR_QUERY_KEY } from '../api/calendar'
 import { fetchSettings } from '../api/settings'
 import { AddJobDialog } from '../board/AddJobDialog'
 import { BoardFilterBar } from '../board/BoardFilterBar'
@@ -32,11 +34,12 @@ import {
   resolveFreeTextOption,
   type BoardFilters,
 } from '../board/boardFilters'
-import { BOARD_COLUMNS, DEFAULT_VISIBLE_COLUMN_CODES } from '../board/boardColumns'
+import { DEFAULT_VISIBLE_COLUMN_CODES, useApplicationStatuses } from '../board/boardColumns'
 import { applyMove, isNoOpMove } from '../board/boardOrder'
 import { BoardColumn, type DropIndicator } from '../board/BoardColumn'
 import { BOARD_WRITE_SCOPE, useStarToggle } from '../board/useStarToggle'
 import { BoardCardView } from '../board/BoardCardView'
+import { CalendarDialog } from '../calendar/CalendarDialog'
 import { useCompanyFilterHandler, useTicketDrawer } from '../board/TicketDrawerContext'
 
 const BOARD_QUERY_KEY = ['board']
@@ -77,10 +80,13 @@ export function BoardPage() {
   const queryClient = useQueryClient()
   const boardQuery = useQuery({ queryKey: BOARD_QUERY_KEY, queryFn: fetchBoard })
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
+  const statusesQuery = useApplicationStatuses()
+  const columns = statusesQuery.data ?? []
 
   const [activeCard, setActiveCard] = useState<BoardCard | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [addJobOpen, setAddJobOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS)
 
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null)
@@ -112,6 +118,8 @@ export function BoardPage() {
       if (queryClient.isMutating({ predicate: (m) => m.options.scope?.id === BOARD_WRITE_SCOPE }) <= 1) {
         queryClient.invalidateQueries({ queryKey: BOARD_QUERY_KEY })
       }
+      // A move can take a ticket into or out of the columns the interview calendar shows.
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
     },
   })
 
@@ -157,7 +165,7 @@ export function BoardPage() {
   // Application data. Default to the standard columns (Low Match excluded)
   // while settings are still loading, or if a user has no preference stored.
   const visibleCodes = settingsQuery.data?.visibleBoardStatuses ?? DEFAULT_VISIBLE_COLUMN_CODES
-  const visibleColumns = BOARD_COLUMNS.filter((c) => visibleCodes.includes(c.code))
+  const visibleColumns = columns.filter((c) => visibleCodes.includes(c.code))
 
   // Filters only choose which cards are drawn. Company suggestions come from
   // ALL cards (including ones in hidden columns) so toggling column
@@ -194,7 +202,7 @@ export function BoardPage() {
     closeTicket()
   })
 
-  const cardsByColumn = new Map<string, BoardCard[]>(BOARD_COLUMNS.map((c) => [c.code, []]))
+  const cardsByColumn = new Map<string, BoardCard[]>(columns.map((c) => [c.code, []]))
   for (const card of filtered) {
     cardsByColumn.get(card.statusCode)?.push(card)
   }
@@ -205,9 +213,14 @@ export function BoardPage() {
         <Typography variant="h4" sx={{ fontWeight: 700 }}>
           Board
         </Typography>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddJobOpen(true)}>
-          Add Job
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1.5 }}>
+          <Button variant="contained" startIcon={<EventOutlinedIcon />} onClick={() => setCalendarOpen(true)}>
+            Calendar
+          </Button>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddJobOpen(true)}>
+            Add Job
+          </Button>
+        </Box>
       </Box>
 
       {boardQuery.data && (
@@ -223,8 +236,8 @@ export function BoardPage() {
         />
       )}
 
-      {boardQuery.isLoading && <Typography color="text.secondary">Loading board…</Typography>}
-      {boardQuery.isError && <Alert severity="error">Failed to load the board.</Alert>}
+      {(boardQuery.isLoading || statusesQuery.isLoading) && <Typography color="text.secondary">Loading board…</Typography>}
+      {(boardQuery.isError || statusesQuery.isError) && <Alert severity="error">Failed to load the board.</Alert>}
 
       {boardQuery.data && filtersActive && shownCount === 0 && (
         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
@@ -235,7 +248,7 @@ export function BoardPage() {
         </Paper>
       )}
 
-      {boardQuery.data && !(filtersActive && shownCount === 0) && (
+      {boardQuery.data && statusesQuery.data && !(filtersActive && shownCount === 0) && (
         <DndContext
           sensors={sensors}
           collisionDetection={boardCollision}
@@ -261,6 +274,7 @@ export function BoardPage() {
       )}
 
       <AddJobDialog open={addJobOpen} onClose={() => setAddJobOpen(false)} />
+      <CalendarDialog open={calendarOpen} onClose={() => setCalendarOpen(false)} />
 
       <Snackbar open={error !== null} autoHideDuration={4000} onClose={() => setError(null)}>
         <Alert severity="error" onClose={() => setError(null)}>
