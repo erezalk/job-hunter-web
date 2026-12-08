@@ -7,7 +7,8 @@ export interface BoardCard {
   jobId: number
   companyName: string | null
   title: string
-  location: string | null
+  country: string | null
+  city: string | null
   workModel: string | null
   fitScore: number | null
   statusCode: string

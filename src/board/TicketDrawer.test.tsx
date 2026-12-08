@@ -59,7 +59,7 @@ beforeEach(() => {
   vi.spyOn(jobMatchApi, 'fetchJobMatch').mockResolvedValue(null)
   vi.spyOn(jobsApi, 'fetchJob').mockImplementation(async (jobId) => ({
     id: jobId, companyId: 1, companyName: 'Acme', title: TITLES[jobId / 10], description: null, descriptionDiscarded: false,
-    location: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
+    country: null, city: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
     fitScore: null, discoveredAt: NOW, createdAt: NOW, updatedAt: NOW,
   }))
 })
@@ -159,7 +159,7 @@ describe('column names in the Ticket Drawer', () => {
 describe('editing job information', () => {
   const RICH_JOB: jobsApi.Job = {
     id: 10, companyId: 1, companyName: 'Acme', title: 'Alpha Role', description: 'Build Java services', descriptionDiscarded: false,
-    location: 'Berlin', workModel: 'Hybrid', url: 'https://jobs.example.com/a', salaryMin: 100, salaryMax: 150, currency: '€',
+    country: 'Germany', city: 'Berlin', workModel: 'Hybrid', url: 'https://jobs.example.com/a', salaryMin: 100, salaryMax: 150, currency: '€',
     source: 'Referral', fitScore: 85, discoveredAt: NOW, createdAt: NOW, updatedAt: NOW,
   }
   const RICH_MATCH: JobMatch = {
@@ -175,7 +175,7 @@ describe('editing job information', () => {
   beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} }))
   afterEach(() => vi.unstubAllGlobals())
 
-  it('saving only a new location keeps the AI match and all ticket data on screen after the refetch', async () => {
+  it('saving only a new city keeps the AI match and all ticket data on screen after the refetch', async () => {
     vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue([])
     vi.spyOn(applicationsApi, 'fetchApplication').mockResolvedValue(application(1, {
       status: applicationStatus('CV_SENT'), notes: 'Call the recruiter', starred: true,
@@ -186,7 +186,7 @@ describe('editing job information', () => {
     const fetchMatch = vi.spyOn(jobMatchApi, 'fetchJobMatch').mockResolvedValue(RICH_MATCH)
     const evaluate = vi.spyOn(jobMatchApi, 'evaluateJobMatch')
     const update = vi.spyOn(jobsApi, 'updateJob').mockImplementation(async (_id, request) => ({
-      ...RICH_JOB, location: request.location ?? null,
+      ...RICH_JOB, country: request.country || null, city: request.city || null,
     }))
     renderDrawer(1)
     await openedTicket('Alpha Role')
@@ -194,21 +194,23 @@ describe('editing job information', () => {
     const matchFetches = fetchMatch.mock.calls.length
 
     await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
-    const location = screen.getByRole('combobox', { name: 'Location' })
-    await userEvent.clear(location)
-    await userEvent.type(location, 'Munich')
+    expect(screen.getByRole('combobox', { name: 'Country' })).toHaveValue('Germany')
+    const city = screen.getByRole('combobox', { name: 'City' })
+    expect(city).toHaveValue('Berlin')
+    await userEvent.clear(city)
+    await userEvent.type(city, 'Munich')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     // Every other field is sent back exactly as stored.
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
     expect(update).toHaveBeenCalledWith(10, {
-      title: 'Alpha Role', companyName: 'Acme', location: 'Munich', workModel: 'Hybrid', url: 'https://jobs.example.com/a',
+      title: 'Alpha Role', companyName: 'Acme', country: 'Germany', city: 'Munich', workModel: 'Hybrid', url: 'https://jobs.example.com/a',
       salaryMin: 100, salaryMax: 150, currency: '€', description: 'Build Java services', source: 'Referral',
     })
     expect(await screen.findByText('Job information saved')).toBeInTheDocument()
     await waitFor(() => expect(fetchMatch.mock.calls.length).toBeGreaterThan(matchFetches))
 
-    expect(screen.getByText('Munich')).toBeInTheDocument()
+    expect(screen.getByText('Munich, Germany')).toBeInTheDocument()
     expect(screen.getByText('85% fit')).toBeInTheDocument()
     expect(screen.getByText('Fit: 85%')).toBeInTheDocument()
     expect(screen.getByText('Spring Boot')).toBeInTheDocument()
@@ -223,6 +225,30 @@ describe('editing job information', () => {
     expect(screen.getByText('Phone screen')).toBeInTheDocument()
     expect(screen.getByText('Outcome: Passed')).toBeInTheDocument()
     expect(evaluate).not.toHaveBeenCalled()
+  })
+
+  it('country and city are edited independently: clearing the country keeps the city', async () => {
+    vi.spyOn(boardApi, 'fetchBoard').mockResolvedValue([])
+    vi.spyOn(applicationsApi, 'fetchApplication').mockResolvedValue(application(1))
+    vi.spyOn(applicationsApi, 'fetchApplicationStages').mockResolvedValue([])
+    vi.spyOn(jobsApi, 'fetchJob').mockResolvedValue(RICH_JOB)
+    vi.spyOn(jobMatchApi, 'fetchJobMatch').mockResolvedValue(RICH_MATCH)
+    const update = vi.spyOn(jobsApi, 'updateJob').mockImplementation(async (_id, request) => ({
+      ...RICH_JOB, country: request.country || null, city: request.city || null,
+    }))
+    renderDrawer(1)
+    await openedTicket('Alpha Role')
+    expect(screen.getByText('Berlin, Germany')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    await userEvent.clear(screen.getByRole('combobox', { name: 'Country' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    expect(update.mock.calls[0]![1]).toMatchObject({ country: '', city: 'Berlin' })
+    expect(await screen.findByText('Job information saved')).toBeInTheDocument()
+    expect(screen.getByText('Berlin')).toBeInTheDocument()
+    expect(screen.queryByText('Berlin, Germany')).not.toBeInTheDocument()
   })
 })
 

@@ -5,14 +5,15 @@ import axios from 'axios'
 import { addAndTrackJob } from '../api/board'
 import type { JobRequest } from '../api/jobs'
 import type { JobFieldErrors } from './JobInfoEditForm'
-import { CURRENCY_OPTIONS, WORK_MODEL_OPTIONS, useLocationSuggestions } from './jobFieldOptions'
+import { CURRENCY_OPTIONS, WORK_MODEL_OPTIONS, usePlaceSuggestions } from './jobFieldOptions'
 import { SuggestField } from './SuggestField'
 import { statusLabel, useApplicationStatuses } from './boardColumns'
 
 const EMPTY_FORM: JobRequest = {
   title: '',
   companyName: '',
-  location: '',
+  country: '',
+  city: '',
   workModel: '',
   url: '',
   description: '',
@@ -27,7 +28,7 @@ export function AddJobDialog({ open, onClose }: { open: boolean; onClose: () => 
   // New jobs land in the NEW column, named as the user named it.
   const statuses = useApplicationStatuses().data
   const newColumn = statuses ? statusLabel(statuses, 'NEW') : null
-  const locations = useLocationSuggestions()
+  const places = usePlaceSuggestions()
   const [form, setForm] = useState<JobRequest>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
   // Backend field validation errors, shown on their fields (same messages as the Edit form gets).
@@ -95,11 +96,18 @@ export function AddJobDialog({ open, onClose }: { open: boolean; onClose: () => 
           />
           <Box sx={{ display: 'flex', gap: 2 }}>
             <SuggestField
-              label="Location"
-              {...fieldError('location')}
-              options={locations}
-              value={form.location ?? ''}
-              onChange={(location) => setForm({ ...form, location })}
+              label="Country"
+              {...fieldError('country')}
+              options={places.countries}
+              value={form.country ?? ''}
+              onChange={(country) => setForm({ ...form, country })}
+            />
+            <SuggestField
+              label="City"
+              {...fieldError('city')}
+              options={places.cities}
+              value={form.city ?? ''}
+              onChange={(city) => setForm({ ...form, city })}
             />
             <SuggestField
               label="Work model"

@@ -2,6 +2,7 @@ import { Box, Chip, Paper, Typography } from '@mui/material'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import LaptopMacOutlinedIcon from '@mui/icons-material/LaptopMacOutlined'
 import type { BoardCard } from '../api/board'
+import { placeLabel } from './jobFieldOptions'
 import { StarButton, StaticStar } from './StarButton'
 
 function formatDate(iso: string): string {
@@ -19,6 +20,7 @@ export function BoardCardView({
   overlay?: boolean
   onToggleStar?: (applicationId: number, starred: boolean) => void
 }) {
+  const place = placeLabel(card.country, card.city)
   return (
     <Paper
       elevation={overlay ? 6 : 0}
@@ -52,12 +54,12 @@ export function BoardCardView({
       </Typography>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mb: card.fitScore != null ? 1 : 0 }}>
-        {card.location && (
+        {place && (
           <Chip
             size="small"
             variant="outlined"
             icon={<PlaceOutlinedIcon sx={{ fontSize: '14px !important' }} />}
-            label={card.location}
+            label={place}
             sx={{ height: 22, '& .MuiChip-label': { px: 0.75, fontSize: 11 } }}
           />
         )}

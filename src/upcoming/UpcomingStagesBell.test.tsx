@@ -30,7 +30,7 @@ const JOBS = [
   { applicationId: 3, title: 'Hidden Role', company: 'Zeta', statusCode: 'REJECTED' }, // column hidden in settings
 ]
 const CARDS: BoardCard[] = JOBS.map((j) => ({
-  applicationId: j.applicationId, jobId: j.applicationId * 10, companyName: j.company, title: j.title, location: null,
+  applicationId: j.applicationId, jobId: j.applicationId * 10, companyName: j.company, title: j.title, country: null, city: null,
   workModel: null, fitScore: null, statusCode: j.statusCode, starred: false, discoveredAt: NOW_ISO, createdAt: NOW_ISO,
 }))
 
@@ -60,7 +60,7 @@ function mockApis(upcoming: () => UpcomingStage[]) {
     const j = JOBS.find((x) => x.applicationId * 10 === jobId)!
     return {
       id: jobId, companyId: 1, companyName: j.company, title: j.title, description: null, descriptionDiscarded: false,
-      location: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
+      country: null, city: null, workModel: null, url: null, salaryMin: null, salaryMax: null, currency: null, source: null,
       fitScore: null, discoveredAt: NOW_ISO, createdAt: NOW_ISO, updatedAt: NOW_ISO,
     }
   })

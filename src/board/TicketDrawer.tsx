@@ -51,6 +51,7 @@ import { CollapsibleStageText } from './CollapsibleStageText'
 import { AiMatchResultView } from './AiMatchResultView'
 import { JobInfoEditForm, type JobFieldErrors } from './JobInfoEditForm'
 import { JobMetaLine } from './JobMetaLine'
+import { placeLabel } from './jobFieldOptions'
 import { StageDialog } from './StageDialog'
 import { formatStageSchedule } from './stageTime'
 import { UPCOMING_STAGES_QUERY_KEY } from '../upcoming/upcomingStages'
@@ -365,6 +366,7 @@ function TicketDrawerContent({
 
   const application = applicationQuery.data
   const job = jobQuery.data
+  const place = job ? placeLabel(job.country, job.city) : null
   const loading = applicationQuery.isLoading || jobQuery.isLoading
 
   return (
@@ -444,7 +446,7 @@ function TicketDrawerContent({
           ) : (
             <>
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {job.location && <Chip size="small" variant="outlined" label={job.location} />}
+                {place && <Chip size="small" variant="outlined" label={place} />}
                 {job.workModel && <Chip size="small" variant="outlined" label={job.workModel} />}
                 {(job.salaryMin || job.salaryMax) && (
                   <Chip
