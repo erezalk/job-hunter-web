@@ -24,6 +24,14 @@ describe('layoutDay: overlaps', () => {
     expect([day.C.col, day.C.cols, day.C.clashes]).toEqual([0, 1, []])
   })
 
+  it('records no clash with a cancelled meeting or one of an Archived ticket, but still places them side by side', () => {
+    const cancelled = { ...meeting('Wiz', '10:00', '11:00'), outcome: 'Cancelled' }
+    const archived = { ...meeting('Guesty', '10:00', '11:00'), archived: true }
+    const day = byCompany(layoutDay([meeting('Lemonade', '10:00', '11:00'), cancelled, archived]))
+    expect([day.Lemonade.clashes, day.Wiz.clashes, day.Guesty.clashes]).toEqual([[], [], []])
+    expect(day.Lemonade.cols).toBe(3)
+  })
+
   it('reuses a free column inside one overlap group', () => {
     // A covers 10–12; B 10–10:30 and C 11–11:30 both overlap A but not each other.
     const day = byCompany(layoutDay([meeting('A', '10:00', '12:00'), meeting('B', '10:00', '10:30'), meeting('C', '11:00', '11:30')]))

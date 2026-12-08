@@ -56,6 +56,12 @@ async function openCalendar() {
 }
 
 const thisWeek = () => screen.getByRole('region', { name: 'This week' })
+
+// Right-click a meeting and pick a menu item.
+async function fromMenu(element: HTMLElement, item: 'Open appointment' | 'Open ticket') {
+  await userEvent.pointer({ keys: '[MouseRight]', target: element })
+  await userEvent.click(await screen.findByRole('menuitem', { name: item }))
+}
 const gridEntry = (company: string) =>
   within(thisWeek()).getAllByTestId('calendar-entry').find((e) => e.textContent?.includes(company))!
 const calendarGets = () => backend.calls('GET /api/calendar').length
@@ -176,7 +182,7 @@ describe('Interview calendar on the Board', () => {
     renderApp('/board')
     const dialog = await openCalendar()
 
-    await userEvent.click(gridEntry('Wiz'))
+    await fromMenu(gridEntry('Wiz'), 'Open ticket')
     const close = await screen.findByRole('button', { name: 'Close ticket' })
     expect(await screen.findByRole('heading', { name: 'Backend Engineer' })).toBeInTheDocument()
     expect(backend.calls('GET /api/applications/12')).toHaveLength(1)
@@ -199,8 +205,37 @@ describe('Interview calendar on the Board', () => {
     await openCalendar()
 
     const card = within(thisWeek()).getAllByTestId('calendar-card').find((c) => c.textContent?.includes('Wiz'))!
-    await userEvent.click(card)
+    await fromMenu(card, 'Open ticket')
     expect(await screen.findByRole('button', { name: 'Close ticket' })).toBeInTheDocument()
+  })
+
+  it('opens the appointment itself on a click, above the calendar, and saves it', async () => {
+    calendarBackend()
+    backend.routes['PATCH /api/applications/12/stages/34'] = { status: 200, data: {} }
+    renderApp('/board')
+    await openCalendar()
+
+    await userEvent.click(gridEntry('Wiz'))
+    const stageDialog = await screen.findByRole('dialog', { name: 'Edit Stage' })
+    expect(within(stageDialog).getByLabelText(/Stage name/)).toHaveValue('Technical Interview')
+    expect(screen.queryByRole('button', { name: 'Close ticket' })).not.toBeInTheDocument()
+
+    await userEvent.click(within(stageDialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(backend.calls('PATCH /api/applications/12/stages/34')).toHaveLength(1))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Stage' })).not.toBeInTheDocument())
+    await waitFor(() => expect(calendarGets()).toBe(2))
+    expect(await screen.findByRole('dialog', { name: 'Interview calendar' })).toBeInTheDocument()
+  })
+
+  it('offers the appointment and the ticket on a right-click, from the grid and the details', async () => {
+    calendarBackend()
+    renderApp('/board')
+    await openCalendar()
+
+    await userEvent.pointer({ keys: '[MouseRight]', target: gridEntry('Wiz') })
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Open appointment', 'Open ticket'])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Open appointment' }))
+    expect(await screen.findByRole('dialog', { name: 'Edit Stage' })).toBeInTheDocument()
   })
 
   it('refreshes after a stage is changed in the ticket', async () => {
@@ -208,7 +243,7 @@ describe('Interview calendar on the Board', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderApp('/board')
     await openCalendar()
-    await userEvent.click(gridEntry('Wiz'))
+    await fromMenu(gridEntry('Wiz'), 'Open ticket')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete stage' }))
     await waitFor(() => expect(backend.calls('DELETE /api/applications/12/stages/34')).toHaveLength(1))

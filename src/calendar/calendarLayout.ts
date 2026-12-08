@@ -83,9 +83,14 @@ export function layoutDay(events: CalendarEvent[]): PlacedEvent[] {
     .map((event) => ({ event, s: toHours(event.start), e: endHours(event), col: 0, cols: 1, clashes: [] as string[] }))
     .sort((a, b) => a.s - b.s || b.e - a.e)
 
+  // Only meetings that still take place can conflict: not cancelled ones, and not those of
+  // Archived ("process cancelled") tickets. They are still placed side by side.
+  const takesPlace = (event: CalendarEvent) => !isCancelled(event) && !event.archived
   for (const a of items) {
     for (const b of items) {
-      if (a !== b && a.s < b.e && b.s < a.e) a.clashes.push(`${b.event.company} (${timeRange(b.event)})`)
+      if (a !== b && takesPlace(a.event) && takesPlace(b.event) && a.s < b.e && b.s < a.e) {
+        a.clashes.push(`${b.event.company} (${timeRange(b.event)})`)
+      }
     }
   }
 

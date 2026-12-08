@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, type KeyboardEvent, type Ref } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type Ref } from 'react'
 import {
   Alert,
   Box,
@@ -7,6 +7,8 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  Menu,
+  MenuItem,
   Paper,
   Tooltip,
   Typography,
@@ -17,6 +19,7 @@ import CloseIcon from '@mui/icons-material/Close'
 import { useQuery } from '@tanstack/react-query'
 import { browserTimeZone, CALENDAR_QUERY_KEY, fetchCalendar, type Calendar, type CalendarEvent, type CalendarWeek } from '../api/calendar'
 import { useTicketDrawer } from '../board/TicketDrawerContext'
+import { AppointmentDialog } from './AppointmentDialog'
 import { meetingColor } from './calendarColors'
 import {
   DAY_NAMES,
@@ -41,8 +44,9 @@ interface Props {
 
 /**
  * The interview calendar (Next week, This week, Last week) in a modal over the
- * Board. Clicking a meeting opens its ticket in the Ticket Drawer above this
- * dialog; closing the drawer returns here.
+ * Board. Clicking a meeting opens its stage (the Edit Stage dialog) above this
+ * dialog; right-clicking offers that or its ticket in the Ticket Drawer. Closing
+ * either returns here.
  */
 export function CalendarDialog({ open, onClose }: Props) {
   const theme = useTheme()
@@ -69,6 +73,10 @@ function CalendarContent() {
     refetchOnMount: 'always',
   })
   const { openTicket } = useTicketDrawer()
+  // The meeting open as its stage, and the meeting whose right-click menu is open (at the pointer).
+  const [appointment, setAppointment] = useState<CalendarEvent | null>(null)
+  const [menu, setMenu] = useState<{ event: CalendarEvent; x: number; y: number } | null>(null)
+  const openTicketOf = (event: CalendarEvent) => openTicket(event.applicationId, { overDialog: true })
 
   // Open on This week; Next week is just above it.
   const currentWeek = useRef<HTMLElement>(null)
@@ -84,7 +92,6 @@ function CalendarContent() {
   if (!calendar) return <Alert severity="error">Failed to load the calendar.</Alert>
 
   const weeks = WEEK_ORDER.map((key) => calendar.weeks.find((w) => w.key === key)).filter((w) => w !== undefined)
-  const openMeeting = (event: CalendarEvent) => openTicket(event.applicationId, { overDialog: true })
 
   return (
     <>
@@ -93,7 +100,8 @@ function CalendarContent() {
           <WeekSection
             week={week}
             calendar={calendar}
-            onOpen={openMeeting}
+            onOpen={setAppointment}
+            onMenu={(event, x, y) => setMenu({ event, x, y })}
             sectionRef={week.key === 'current' ? currentWeek : undefined}
           />
           {week.key === 'current' && <StatusNote calendar={calendar} />}
@@ -102,6 +110,30 @@ function CalendarContent() {
       <Typography variant="body2" color="text.secondary" sx={{ mt: 3.5, fontSize: 13 }}>
         Faded entries are already past.
       </Typography>
+      <Menu
+        open={!!menu}
+        onClose={() => setMenu(null)}
+        anchorReference="anchorPosition"
+        anchorPosition={menu ? { top: menu.y, left: menu.x } : undefined}
+      >
+        <MenuItem
+          onClick={() => {
+            setAppointment(menu!.event)
+            setMenu(null)
+          }}
+        >
+          Open appointment
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            openTicketOf(menu!.event)
+            setMenu(null)
+          }}
+        >
+          Open ticket
+        </MenuItem>
+      </Menu>
+      <AppointmentDialog event={appointment} onClose={() => setAppointment(null)} />
     </>
   )
 }
@@ -134,12 +166,25 @@ function useMeetingColor(calendar: Calendar) {
 const todayBackground = (theme: Theme) => alpha(theme.palette.warning.main, theme.palette.mode === 'light' ? 0.14 : 0.12)
 
 // Enter/Space activate a meeting like a click.
-function activateOnKey(open: () => void) {
-  return (e: KeyboardEvent) => {
+function activateOnKey(open: () => void, menu: (x: number, y: number) => void) {
+  return (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
       open()
+    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      // The keyboard's way to the right-click menu, shown at the meeting.
+      e.preventDefault()
+      const rect = e.currentTarget.getBoundingClientRect()
+      menu(rect.left, rect.bottom)
     }
+  }
+}
+
+// A right-click opens the meeting's menu at the pointer instead of the browser's menu.
+function menuOnRightClick(menu: (x: number, y: number) => void) {
+  return (e: MouseEvent) => {
+    e.preventDefault()
+    menu(e.clientX, e.clientY)
   }
 }
 
@@ -147,11 +192,13 @@ function WeekSection({
   week,
   calendar,
   onOpen,
+  onMenu,
   sectionRef,
 }: {
   week: CalendarWeek
   calendar: Calendar
   onOpen: (event: CalendarEvent) => void
+  onMenu: (event: CalendarEvent, x: number, y: number) => void
   sectionRef?: Ref<HTMLElement>
 }) {
   const headingId = useId()
@@ -231,6 +278,7 @@ function WeekSection({
                 past={isPast(placed.event)}
                 cancelled={isCancelled(placed.event)}
                 onOpen={() => onOpen(placed.event)}
+                onMenu={(x, y) => onMenu(placed.event, x, y)}
               />
             ))}
           </Box>
@@ -263,6 +311,7 @@ function WeekSection({
                 color={colorOf(event)}
                 past={isPast(event)}
                 onOpen={() => onOpen(event)}
+                onMenu={(x, y) => onMenu(event, x, y)}
               />
             ))}
           </Box>
@@ -288,12 +337,14 @@ function GridEntry({
   past,
   cancelled,
   onOpen,
+  onMenu,
 }: {
   placed: PlacedEvent
   color: string
   past: boolean
   cancelled: boolean
   onOpen: () => void
+  onMenu: (x: number, y: number) => void
 }) {
   const { event, compact, clashes } = placed
   const narrow = placed.cols > 1
@@ -312,7 +363,8 @@ function GridEntry({
         tabIndex={0}
         data-testid="calendar-entry"
         onClick={onOpen}
-        onKeyDown={activateOnKey(onOpen)}
+        onContextMenu={menuOnRightClick(onMenu)}
+        onKeyDown={activateOnKey(onOpen, onMenu)}
         sx={[
           {
             position: 'absolute',
@@ -376,6 +428,7 @@ function DetailsCard({
   color,
   past,
   onOpen,
+  onMenu,
 }: {
   event: CalendarEvent
   dayName: string
@@ -383,6 +436,7 @@ function DetailsCard({
   color: string
   past: boolean
   onOpen: () => void
+  onMenu: (x: number, y: number) => void
 }) {
   return (
     <Paper
@@ -391,7 +445,8 @@ function DetailsCard({
       tabIndex={0}
       data-testid="calendar-card"
       onClick={onOpen}
-      onKeyDown={activateOnKey(onOpen)}
+      onContextMenu={menuOnRightClick(onMenu)}
+      onKeyDown={activateOnKey(onOpen, onMenu)}
       sx={[
         { p: '12px 14px', borderLeft: `5px solid ${color}`, cursor: 'pointer' },
         past && { opacity: 0.74 },
