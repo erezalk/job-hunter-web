@@ -101,6 +101,7 @@ export function BoardColumn({
         </Typography>
         <Badge
           badgeContent={cards.length}
+          max={999}
           color="default"
           sx={{
             '& .MuiBadge-badge': {

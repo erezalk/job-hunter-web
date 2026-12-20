@@ -263,7 +263,7 @@ describe('Interview calendar on the Board', () => {
     await openCalendar()
 
     await userEvent.pointer({ keys: '[MouseRight]', target: gridEntry('Wiz') })
-    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Open appointment', 'Open position'])
+    expect((await screen.findAllByRole('menuitem')).map((i) => i.textContent)).toEqual(['Open position', 'Open appointment'])
     await userEvent.click(screen.getByRole('menuitem', { name: 'Open appointment' }))
     expect(await screen.findByRole('dialog', { name: 'Edit Stage' })).toBeInTheDocument()
   })

@@ -114,19 +114,19 @@ function CalendarContent() {
       >
         <MenuItem
           onClick={() => {
-            setAppointment(menu!.event)
-            setMenu(null)
-          }}
-        >
-          Open appointment
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
             openTicketOf(menu!.event)
             setMenu(null)
           }}
         >
           Open position
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            setAppointment(menu!.event)
+            setMenu(null)
+          }}
+        >
+          Open appointment
         </MenuItem>
       </Menu>
       <AppointmentDialog event={appointment} onClose={() => setAppointment(null)} />

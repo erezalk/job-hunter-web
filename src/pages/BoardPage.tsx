@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AddIcon from '@mui/icons-material/Add'
+import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined'
 import { Alert, Box, Button, Paper, Snackbar, Typography } from '@mui/material'
 import {
@@ -41,6 +42,7 @@ import { BOARD_WRITE_SCOPE, useStarToggle } from '../board/useStarToggle'
 import { BoardCardView } from '../board/BoardCardView'
 import { CalendarDialog } from '../calendar/CalendarDialog'
 import { useCompanyFilterHandler, useTicketDrawer } from '../board/TicketDrawerContext'
+import { APP_BAR_CLICK_EVENT } from '../layout/AppLayout'
 
 const BOARD_QUERY_KEY = ['board']
 
@@ -87,7 +89,14 @@ export function BoardPage() {
   const [error, setError] = useState<string | null>(null)
   const [addJobOpen, setAddJobOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const scrollAreaRef = useRef<HTMLDivElement>(null)
   const [filters, setFilters] = useState<BoardFilters>(EMPTY_FILTERS)
+
+  useEffect(() => {
+    const scrollToTop = () => scrollAreaRef.current?.scrollTo({ top: 0 })
+    window.addEventListener(APP_BAR_CLICK_EVENT, scrollToTop)
+    return () => window.removeEventListener(APP_BAR_CLICK_EVENT, scrollToTop)
+  }, [])
 
   const [dropIndicator, setDropIndicator] = useState<DropIndicator | null>(null)
 
@@ -208,8 +217,20 @@ export function BoardPage() {
   }
 
   return (
-    <>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: { xs: 'calc(100vh - 56px - 32px)', sm: 'calc(100vh - 64px - 32px)' },
+        mb: -4,
+      }}
+    >
+      <Box
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('button')) scrollAreaRef.current?.scrollTo({ top: 0 })
+        }}
+        sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: -4, pt: 4, mb: 1, flexShrink: 0 }}
+      >
         <Typography variant="h4" sx={{ fontWeight: 700 }}>
           Board
         </Typography>
@@ -220,58 +241,68 @@ export function BoardPage() {
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddJobOpen(true)}>
             Add Job
           </Button>
+          <Button
+            variant="contained"
+            aria-label="Scroll to top"
+            onClick={() => scrollAreaRef.current?.scrollTo({ top: 0 })}
+            sx={{ minWidth: 0, width: 33, px: 0 }}
+          >
+            <ArrowUpwardIcon />
+          </Button>
         </Box>
       </Box>
 
-      {boardQuery.data && (
-        <BoardFilterBar
-          filters={activeFilters}
-          companies={companies}
-          workModels={workModels}
-          countries={countries}
-          shownCount={shownCount}
-          totalCount={totalCount}
-          onChange={setFilters}
-          onClear={() => setFilters(EMPTY_FILTERS)}
-        />
-      )}
+      <Box ref={scrollAreaRef} sx={{ flex: 1, minHeight: 0, overflowY: 'auto', mr: -4, pr: 4, pb: 4, pt: 1 }}>
+        {boardQuery.data && (
+          <BoardFilterBar
+            filters={activeFilters}
+            companies={companies}
+            workModels={workModels}
+            countries={countries}
+            shownCount={shownCount}
+            totalCount={totalCount}
+            onChange={setFilters}
+            onClear={() => setFilters(EMPTY_FILTERS)}
+          />
+        )}
 
-      {(boardQuery.isLoading || statusesQuery.isLoading) && <Typography color="text.secondary">Loading board…</Typography>}
-      {(boardQuery.isError || statusesQuery.isError) && <Alert severity="error">Failed to load the board.</Alert>}
+        {(boardQuery.isLoading || statusesQuery.isLoading) && <Typography color="text.secondary">Loading board…</Typography>}
+        {(boardQuery.isError || statusesQuery.isError) && <Alert severity="error">Failed to load the board.</Alert>}
 
-      {boardQuery.data && filtersActive && shownCount === 0 && (
-        <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
-          <Typography sx={{ mb: 1.5 }}>No jobs match these filters.</Typography>
-          <Button variant="outlined" onClick={() => setFilters(EMPTY_FILTERS)}>
-            Clear filters
-          </Button>
-        </Paper>
-      )}
+        {boardQuery.data && filtersActive && shownCount === 0 && (
+          <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}>
+            <Typography sx={{ mb: 1.5 }}>No jobs match these filters.</Typography>
+            <Button variant="outlined" onClick={() => setFilters(EMPTY_FILTERS)}>
+              Clear filters
+            </Button>
+          </Paper>
+        )}
 
-      {boardQuery.data && statusesQuery.data && !(filtersActive && shownCount === 0) && (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={boardCollision}
-          onDragStart={handleDragStart}
-          onDragMove={handleDragMove}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
-          <Box sx={{ display: 'flex', gap: 2, overflowX: 'auto', pb: 2, alignItems: 'stretch', minHeight: 480 }}>
-            {visibleColumns.map((column) => (
-              <BoardColumn
-                key={column.code}
-                column={column}
-                cards={cardsByColumn.get(column.code) ?? []}
-                onOpenCard={openTicket}
-                onToggleStar={toggleStar}
-                dropIndicator={dropIndicator?.statusCode === column.code ? dropIndicator : null}
-              />
-            ))}
-          </Box>
-          <DragOverlay>{activeCard && <Box sx={{ width: 280 }}><BoardCardView card={activeCard} overlay /></Box>}</DragOverlay>
-        </DndContext>
-      )}
+        {boardQuery.data && statusesQuery.data && !(filtersActive && shownCount === 0) && (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={boardCollision}
+            onDragStart={handleDragStart}
+            onDragMove={handleDragMove}
+            onDragEnd={handleDragEnd}
+            onDragCancel={handleDragCancel}
+          >
+            <Box sx={{ display: 'flex', gap: 2, overflowX: 'auto', pb: 2, alignItems: 'stretch', minHeight: 480 }}>
+              {visibleColumns.map((column) => (
+                <BoardColumn
+                  key={column.code}
+                  column={column}
+                  cards={cardsByColumn.get(column.code) ?? []}
+                  onOpenCard={openTicket}
+                  onToggleStar={toggleStar}
+                  dropIndicator={dropIndicator?.statusCode === column.code ? dropIndicator : null}
+                />
+              ))}
+            </Box>
+            <DragOverlay>{activeCard && <Box sx={{ width: 280 }}><BoardCardView card={activeCard} overlay /></Box>}</DragOverlay>
+          </DndContext>
+        )}
+      </Box>
 
       <AddJobDialog open={addJobOpen} onClose={() => setAddJobOpen(false)} />
       <CalendarDialog open={calendarOpen} onClose={() => setCalendarOpen(false)} />
@@ -281,6 +312,6 @@ export function BoardPage() {
           {error}
         </Alert>
       </Snackbar>
-    </>
+    </Box>
   )
 }
