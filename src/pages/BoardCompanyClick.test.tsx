@@ -25,6 +25,7 @@ function card(applicationId: number, title: string, companyName: string, starred
     fitScore: null,
     statusCode: 'NEW',
     starred,
+    stageCount: 0,
     discoveredAt: NOW,
     createdAt: NOW,
   }

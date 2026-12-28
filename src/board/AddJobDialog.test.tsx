@@ -96,7 +96,7 @@ describe('Add Job validation errors', () => {
 describe('Add Job country and city', () => {
   const card = (applicationId: number, country: string | null, city: string | null): boardApi.BoardCard => ({
     applicationId, jobId: applicationId * 10, companyName: 'Acme', title: `Role ${applicationId}`, country, city, workModel: null,
-    fitScore: null, statusCode: 'NEW', starred: false, discoveredAt: '2026-10-06T10:00:00Z', createdAt: '2026-10-06T10:00:00Z',
+    fitScore: null, statusCode: 'NEW', starred: false, stageCount: 0, discoveredAt: '2026-10-06T10:00:00Z', createdAt: '2026-10-06T10:00:00Z',
   })
 
   it('sends country and city as two independent fields, and either may stay empty', async () => {

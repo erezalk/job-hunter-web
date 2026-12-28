@@ -4,12 +4,17 @@ import { joinStageRange } from '../board/stageTime'
 // Cache key of GET /api/stages/upcoming; stage/job mutations invalidate it.
 export const UPCOMING_STAGES_QUERY_KEY = ['upcomingStages']
 
-// Future = scheduled strictly after `nowMs`, compared as instants (never as
-// formatted strings). Nearest first; equal instants fall back to the stage id
-// so the order is deterministic.
+// The instant a stage stops being listed: its end, or its start when it has no end.
+export function stageExpiresAt(stage: UpcomingStage): number {
+  return Date.parse(stage.scheduledEndAt ?? stage.scheduledAt)
+}
+
+// Upcoming = scheduled and expiring strictly after `nowMs`, compared as instants
+// (never as formatted strings). Earliest start first, so an ongoing stage is on
+// top; equal instants fall back to the stage id so the order is deterministic.
 export function selectUpcoming(stages: UpcomingStage[] | undefined, nowMs: number): UpcomingStage[] {
   return (stages ?? [])
-    .filter((s) => s.scheduledAt && Date.parse(s.scheduledAt) > nowMs)
+    .filter((s) => s.scheduledAt && stageExpiresAt(s) > nowMs)
     .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt) || a.stageId - b.stageId)
 }
 

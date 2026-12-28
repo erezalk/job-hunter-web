@@ -323,10 +323,16 @@ function TicketDrawerContent({
     queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
   }
 
+  // Adding or deleting a stage also changes the Board card's stageCount; editing one does not.
+  function invalidateStagesAndCount() {
+    invalidateStages()
+    queryClient.invalidateQueries({ queryKey: ['board'] })
+  }
+
   const createStageMutation = useMutation({
     mutationFn: (request: ApplicationStageRequest) => createApplicationStage(applicationId, request),
     onSuccess: () => {
-      invalidateStages()
+      invalidateStagesAndCount()
       setStageDialogOpen(false)
     },
     onError: (err) => setStageError(extractError(err, 'Failed to add stage')),
@@ -343,7 +349,7 @@ function TicketDrawerContent({
 
   const deleteStageMutation = useMutation({
     mutationFn: (stageId: number) => deleteApplicationStage(applicationId, stageId),
-    onSuccess: () => invalidateStages(),
+    onSuccess: () => invalidateStagesAndCount(),
     onError: () => setSnackbar('Failed to delete stage'),
   })
 

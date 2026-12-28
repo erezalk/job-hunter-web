@@ -21,6 +21,7 @@ function card(applicationId: number, title: string, statusCode: string, workMode
     fitScore: null,
     statusCode,
     starred: false,
+    stageCount: 0,
     discoveredAt: NOW,
     createdAt: NOW,
     ...extra,

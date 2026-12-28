@@ -21,6 +21,8 @@ export interface BoardFilters {
   workModel: string | null
   // One of countryOptions(cards); null = All countries (jobs without a country included).
   country: string | null
+  // One of minStagesOptions(cards); null = All stages (jobs without stages included).
+  minStages: number | null
   datePreset: DatePreset
   // Custom-range values. Only applied while datePreset is CUSTOM; kept when the
   // user switches to another preset so re-selecting Custom range restores them.
@@ -33,6 +35,7 @@ export const EMPTY_FILTERS: BoardFilters = {
   company: null,
   workModel: null,
   country: null,
+  minStages: null,
   datePreset: 'ANY',
   from: '',
   to: '',
@@ -44,6 +47,7 @@ export function hasActiveFilters(filters: BoardFilters): boolean {
     filters.company !== null ||
     filters.workModel !== null ||
     filters.country !== null ||
+    filters.minStages !== null ||
     filters.datePreset !== 'ANY' ||
     filters.starred
   )
@@ -110,6 +114,12 @@ export function resolveFreeTextOption(options: string[], selected: string | null
   return options.find((option) => textKey(option) === textKey(selected)) ?? null
 }
 
+// Minimum interview stage counts to offer: each distinct positive count the tickets have, ascending.
+export function minStagesOptions(cards: BoardCard[]): number[] {
+  const counts = new Set(cards.map((card) => card.stageCount).filter((count) => count > 0))
+  return [...counts].sort((a, b) => a - b)
+}
+
 // Calendar date (in the browser's local time zone) of a Job's discoveredAt.
 export function localDateKey(iso: string): string {
   return dateKey(new Date(iso))
@@ -144,6 +154,7 @@ export function filterCards(cards: BoardCard[], filters: BoardFilters, now: Date
     if (wantedCompany !== null && textKey(card.companyName ?? '') !== wantedCompany) return false
     if (wantedWorkModel !== null && textKey(card.workModel ?? '') !== wantedWorkModel) return false
     if (wantedCountry !== null && textKey(card.country ?? '') !== wantedCountry) return false
+    if (filters.minStages !== null && card.stageCount < filters.minStages) return false
     if (filters.starred && !card.starred) return false
     const date = localDateKey(card.discoveredAt)
     if (range.from && date < range.from) return false

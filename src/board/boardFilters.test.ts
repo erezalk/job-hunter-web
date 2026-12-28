@@ -6,6 +6,7 @@ import {
   effectiveDateRange,
   filterCards,
   hasActiveFilters,
+  minStagesOptions,
   resolveFreeTextOption,
   workModelOptions,
   type BoardFilters,
@@ -27,6 +28,7 @@ function card(overrides: Partial<BoardCard> & { at: Date }): BoardCard {
     workModel: null,
     statusCode: 'NEW',
     starred: false,
+    stageCount: 0,
     fitScore: null,
     discoveredAt: at.toISOString(),
     ...rest,
@@ -319,5 +321,40 @@ describe('country filtering', () => {
     const snapshot = JSON.stringify(all)
     filterCards(all, filters({ country: 'germany' }), NOW)
     expect(JSON.stringify(all)).toBe(snapshot)
+  })
+})
+
+describe('interview stages filtering', () => {
+  const at = day(10, 8)
+  const none = card({ at })
+  const one = card({ at, stageCount: 1 })
+  const two = card({ at, stageCount: 2, country: 'Germany', starred: true })
+  const four = card({ at, stageCount: 4, country: 'Israel', starred: true, statusCode: 'REJECTED' })
+  const all = [none, four, one, two]
+
+  it('offers each distinct positive count once, in ascending numeric order, whatever the ticket status', () => {
+    expect(minStagesOptions(all)).toEqual([1, 2, 4])
+    const counts = [20, 0, 4, 1, 7, 2, 4, 0, 20]
+    expect(minStagesOptions(counts.map((stageCount) => card({ at, stageCount })))).toEqual([1, 2, 4, 7, 20])
+    expect(minStagesOptions([none])).toEqual([])
+    expect(minStagesOptions([])).toEqual([])
+  })
+
+  it('All stages (the default) shows every ticket, including those without stages', () => {
+    expect(EMPTY_FILTERS.minStages).toBeNull()
+    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false)
+    expect(filterCards(all, EMPTY_FILTERS, NOW)).toEqual(all)
+  })
+
+  it('a selected value is a minimum, not an exact count', () => {
+    expect(hasActiveFilters(filters({ minStages: 1 }))).toBe(true)
+    expect(ids(filterCards(all, filters({ minStages: 1 }), NOW))).toEqual(ids([four, one, two]))
+    expect(ids(filterCards(all, filters({ minStages: 2 }), NOW))).toEqual(ids([four, two]))
+    expect(ids(filterCards(all, filters({ minStages: 4 }), NOW))).toEqual(ids([four]))
+  })
+
+  it('combines with the other filters using AND', () => {
+    expect(ids(filterCards(all, filters({ minStages: 2, country: 'Germany', starred: true }), NOW))).toEqual(ids([two]))
+    expect(filterCards(all, filters({ minStages: 4, country: 'Germany' }), NOW)).toEqual([])
   })
 })

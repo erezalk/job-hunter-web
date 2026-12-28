@@ -35,7 +35,7 @@ const SETTINGS = {
 }
 const CARD = {
   applicationId: 1, jobId: 10, companyName: 'Acme', title: 'Alpha Role', country: null, city: null, workModel: null, fitScore: null,
-  statusCode: 'NEW', starred: false, discoveredAt: NOW, createdAt: NOW,
+  statusCode: 'NEW', starred: false, stageCount: 0, discoveredAt: NOW, createdAt: NOW,
 }
 
 function loggedInBackend() {
