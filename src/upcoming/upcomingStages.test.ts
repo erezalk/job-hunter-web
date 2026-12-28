@@ -7,12 +7,12 @@ import { formatUpcomingSchedule, formatUpcomingTime, selectUpcoming } from './up
 const local = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min)
 const iso = (date: Date) => date.toISOString()
 
-function stage(stageId: number, scheduledAt: string | null, name = `Stage ${stageId}`): UpcomingStage {
+function stage(stageId: number, scheduledAt: string | null, scheduledEndAt: string | null = null): UpcomingStage {
   return {
     stageId,
-    stageName: name,
+    stageName: `Stage ${stageId}`,
     scheduledAt: scheduledAt as string,
-    scheduledEndAt: null,
+    scheduledEndAt,
     applicationId: stageId * 10,
     jobId: stageId * 100,
     jobTitle: 'Backend Engineer',
@@ -23,7 +23,7 @@ function stage(stageId: number, scheduledAt: string | null, name = `Stage ${stag
 describe('selectUpcoming', () => {
   const now = local(2026, 10, 13, 12, 0)
 
-  it('keeps only stages scheduled strictly after now, compared as instants', () => {
+  it('without an end time, keeps only stages scheduled strictly after now, compared as instants', () => {
     const result = selectUpcoming(
       [
         stage(1, iso(local(2026, 10, 13, 11, 59))), // past
@@ -34,6 +34,21 @@ describe('selectUpcoming', () => {
       now.getTime(),
     )
     expect(result.map((s) => s.stageId)).toEqual([3])
+  })
+
+  it('with an end time, keeps a stage until exactly that end, on top while it is ongoing', () => {
+    const at = (h: number, min = 0) => iso(local(2026, 10, 13, h, min))
+    const result = selectUpcoming(
+      [
+        stage(1, at(12, 30)), // next
+        stage(2, at(11), at(12, 1)), // ongoing
+        stage(3, at(10), at(12)), // ends exactly now
+        stage(4, at(10), at(11)), // ended
+        stage(5, at(9), at(15)), // ongoing, started first
+      ],
+      now.getTime(),
+    )
+    expect(result.map((s) => s.stageId)).toEqual([5, 2, 1])
   })
 
   it('sorts nearest first regardless of input order, ties by stage id', () => {

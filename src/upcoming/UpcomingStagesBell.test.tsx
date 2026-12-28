@@ -30,7 +30,7 @@ const JOBS = [
 ]
 const CARDS: BoardCard[] = JOBS.map((j) => ({
   applicationId: j.applicationId, jobId: j.applicationId * 10, companyName: j.company, title: j.title, country: null, city: null,
-  workModel: null, fitScore: null, statusCode: j.statusCode, starred: false, discoveredAt: NOW_ISO, createdAt: NOW_ISO,
+  workModel: null, fitScore: null, statusCode: j.statusCode, starred: false, stageCount: 0, discoveredAt: NOW_ISO, createdAt: NOW_ISO,
 }))
 
 function upcomingStage(stageId: number, applicationId: number, name: string, scheduledAt: string | null, scheduledEndAt: string | null = null): UpcomingStage {
@@ -157,6 +157,12 @@ describe('stage end times in the popup', () => {
   }
   const dayText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   const timeText = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  // The app adds the year when the date isn't in this year, which "a few days ahead" reaches in late December.
+  const startText = (iso: string) =>
+    new Date(iso).toLocaleString(undefined, {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+      ...(new Date(iso).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+    })
   const caption = async (stageName: string) => {
     const row = (await screen.findByText(stageName)).closest('.MuiListItemButton-root')!
     return Array.from(row.querySelectorAll('span, p, div')).map((e) => e.textContent ?? '').filter((t) => /\d:\d\d/.test(t)).pop()!
@@ -175,7 +181,7 @@ describe('stage end times in the popup', () => {
     await userEvent.click(await bell())
 
     const text = await caption('No End')
-    expect(text).toBe(new Date(ahead(4, 10)).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))
+    expect(text).toBe(startText(ahead(4, 10)))
     expect(text).not.toContain(' – ')
   })
 
@@ -184,7 +190,7 @@ describe('stage end times in the popup', () => {
     await userEvent.click(await bell())
 
     const text = await caption('Same Day')
-    expect(text).toBe(`${new Date(ahead(5, 15)).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} – ${timeText(ahead(5, 16))}`)
+    expect(text).toBe(`${startText(ahead(5, 15))} – ${timeText(ahead(5, 16))}`)
     expect(text.split(dayText(ahead(5, 15))).length - 1).toBe(1)
   })
 
@@ -216,6 +222,24 @@ describe('time passing', () => {
     await waitFor(() => expect(hasDot()).toBe(true))
     await waitFor(() => expect(hasDot()).toBe(false), { timeout: 3000 })
     expect(applicationsApi.fetchUpcomingStages).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ongoing stages', () => {
+  it('keeps an interview on top until its end, looking like any other row, while one without an end leaves at its start', async () => {
+    mockApis(() => [
+      upcomingStage(1, 1, 'Next Interview', inHours(1)),
+      upcomingStage(2, 1, 'Ongoing Interview', inHours(-0.5), inHours(0.5)),
+      upcomingStage(3, 2, 'Started Without End', inHours(-0.01)),
+      upcomingStage(4, 2, 'Ended Interview', inHours(-2), inHours(-1)),
+    ])
+    renderBell()
+    await waitFor(() => expect(hasDot()).toBe(true))
+    await userEvent.click(await bell())
+    await screen.findByText('Next Interview')
+
+    expect(rowNames()).toEqual(['Ongoing Interview', 'Next Interview'])
+    expect(screen.queryByText(/in progress/i)).not.toBeInTheDocument()
   })
 })
 

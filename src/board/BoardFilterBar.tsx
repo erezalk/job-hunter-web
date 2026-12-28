@@ -12,6 +12,7 @@ export function BoardFilterBar({
   companies,
   workModels,
   countries,
+  minStages,
   shownCount,
   totalCount,
   onChange,
@@ -23,6 +24,8 @@ export function BoardFilterBar({
   workModels: string[]
   // Distinct countries present on the Board's tickets (never a fixed list).
   countries: string[]
+  // Distinct positive interview stage counts present on the Board's tickets, ascending (never a fixed list).
+  minStages: number[]
   shownCount: number
   totalCount: number
   onChange: (filters: BoardFilters) => void
@@ -117,6 +120,22 @@ export function BoardFilterBar({
         {countries.map((country) => (
           <MenuItem key={country} value={country}>
             {country}
+          </MenuItem>
+        ))}
+      </TextField>
+      <TextField
+        select
+        size="small"
+        label="Interview stages"
+        value={filters.minStages ?? ''}
+        onChange={(e) => onChange({ ...filters, minStages: e.target.value === '' ? null : Number(e.target.value) })}
+        slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+        sx={{ width: { xs: '100%', sm: 180 } }}
+      >
+        <MenuItem value="">All stages</MenuItem>
+        {minStages.map((count) => (
+          <MenuItem key={count} value={count}>
+            {count}+ stages
           </MenuItem>
         ))}
       </TextField>

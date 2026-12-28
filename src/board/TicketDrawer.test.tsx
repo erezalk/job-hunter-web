@@ -321,6 +321,38 @@ describe('stage times in the Ticket Drawer', () => {
     expect(screen.getByText('Outcome: Passed')).toBeInTheDocument()
   })
 
+  it('refreshes the Board (stage counts) after adding or deleting a stage, but not after editing one', async () => {
+    const original = stage(5, 'Phone screen')
+    vi.spyOn(applicationsApi, 'fetchApplicationStages').mockResolvedValue([original])
+    const create = vi.spyOn(applicationsApi, 'createApplicationStage').mockResolvedValue(stage(6, 'Onsite'))
+    const update = vi.spyOn(applicationsApi, 'updateApplicationStage').mockResolvedValue(original)
+    const remove = vi.spyOn(applicationsApi, 'deleteApplicationStage').mockResolvedValue()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { client } = renderDrawer(1)
+    client.setQueryData(['board'], [])
+    const boardIsStale = () => client.getQueryState(['board'])!.isInvalidated
+    await openedTicket('Alpha Role')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit stage' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Stage' })).not.toBeInTheDocument())
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(boardIsStale()).toBe(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add stage' }))
+    await userEvent.type(await screen.findByLabelText(/Stage name/), 'Onsite')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(boardIsStale()).toBe(true))
+    expect(create).toHaveBeenCalledTimes(1)
+
+    client.setQueryData(['board'], [])
+    expect(boardIsStale()).toBe(false)
+    await waitFor(() => expect(screen.queryByLabelText(/Stage name/)).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Delete stage' }))
+    await waitFor(() => expect(boardIsStale()).toBe(true))
+    expect(remove).toHaveBeenCalledWith(1, 5)
+  })
+
   it('does not call the API for an invalid range', async () => {
     vi.spyOn(applicationsApi, 'fetchApplicationStages').mockResolvedValue([stage(5, 'Phone screen', { scheduledAt: at(29, 13), scheduledEndAt: at(29, 14) })])
     const update = vi.spyOn(applicationsApi, 'updateApplicationStage')

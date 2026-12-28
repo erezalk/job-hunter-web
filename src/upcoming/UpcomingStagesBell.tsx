@@ -5,8 +5,8 @@ import { useTicketDrawer } from '../board/TicketDrawerContext'
 import { formatUpcomingSchedule } from './upcomingStages'
 import { useUpcomingStages } from './useUpcomingStages'
 
-// Header bell: a red dot while at least one future stage is scheduled; the
-// popover lists them nearest first. Picking one opens its ticket in the
+// Header bell: a red dot while at least one scheduled stage is not over yet; the
+// popover lists them earliest start first. Picking one opens its ticket in the
 // shared Ticket Drawer — it never touches Board filters or columns.
 export function UpcomingStagesBell() {
   const { upcoming, isLoading, isError, refresh } = useUpcomingStages()

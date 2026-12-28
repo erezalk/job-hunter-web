@@ -11,6 +11,7 @@ function renderBar(filters: BoardFilters, handlers: { onChange?: (f: BoardFilter
       companies={['Acme']}
       workModels={['Hybrid', 'Remote']}
       countries={['Germany', 'Israel']}
+      minStages={[1, 2, 7]}
       shownCount={1}
       totalCount={2}
       onChange={handlers.onChange ?? vi.fn()}
@@ -110,7 +111,7 @@ describe('BoardFilterBar work model selector', () => {
 
   it('offers only All work models when no ticket has a work model', async () => {
     render(
-      <BoardFilterBar filters={EMPTY_FILTERS} companies={[]} workModels={[]} countries={[]} shownCount={0} totalCount={0} onChange={vi.fn()} onClear={vi.fn()} />,
+      <BoardFilterBar filters={EMPTY_FILTERS} companies={[]} workModels={[]} countries={[]} minStages={[]} shownCount={0} totalCount={0} onChange={vi.fn()} onClear={vi.fn()} />,
     )
     await userEvent.click(workModelBox())
     const labels = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
@@ -159,5 +160,35 @@ describe('BoardFilterBar country selector', () => {
     renderBar({ ...EMPTY_FILTERS, country: 'Germany' })
     expect(screen.getByRole('button', { name: /clear filters/i })).toBeInTheDocument()
     expect(screen.getByText('Filtered: showing 1 of 2 jobs')).toBeInTheDocument()
+  })
+})
+
+describe('BoardFilterBar interview stages selector', () => {
+  const stagesBox = () => screen.getByRole('combobox', { name: 'Interview stages' })
+
+  it('defaults to All stages and offers each given minimum after it', async () => {
+    renderBar(EMPTY_FILTERS)
+    expect(stagesBox()).toHaveTextContent('All stages')
+    await userEvent.click(stagesBox())
+    const labels = within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)
+    expect(labels).toEqual(['All stages', '1+ stages', '2+ stages', '7+ stages'])
+  })
+
+  it('selecting a minimum applies it as a number and keeps the other filters', async () => {
+    const onChange = vi.fn()
+    const current = { ...EMPTY_FILTERS, company: 'Acme', country: 'Germany', starred: true }
+    renderBar(current, { onChange })
+    await userEvent.click(stagesBox())
+    await userEvent.click(screen.getByRole('option', { name: '2+ stages' }))
+    expect(onChange).toHaveBeenCalledWith({ ...current, minStages: 2 })
+  })
+
+  it('selecting All stages removes the restriction', async () => {
+    const onChange = vi.fn()
+    renderBar({ ...EMPTY_FILTERS, minStages: 7 }, { onChange })
+    expect(stagesBox()).toHaveTextContent('7+ stages')
+    await userEvent.click(stagesBox())
+    await userEvent.click(screen.getByRole('option', { name: 'All stages' }))
+    expect(onChange).toHaveBeenCalledWith({ ...EMPTY_FILTERS, minStages: null })
   })
 })

@@ -29,6 +29,7 @@ import {
   resolveCompanyOption,
   workModelOptions,
   countryOptions,
+  minStagesOptions,
   resolveFreeTextOption,
   type BoardFilters,
 } from '../board/boardFilters'
@@ -166,19 +167,25 @@ export function BoardPage() {
   const companies = companyOptions(allCards)
   const workModels = workModelOptions(allCards)
   const countries = countryOptions(allCards)
+  const minStages = minStagesOptions(allCards)
   // The selected work model and country follow their option's current label;
-  // once no ticket carries the value, they reset to All. State is updated too,
+  // once no ticket carries the value (or has exactly the selected stage count), they reset to All. State is updated too,
   // so an old selection cannot silently come back when a later ticket uses that value.
   const selectedWorkModel = resolveFreeTextOption(workModels, filters.workModel)
   const selectedCountry = resolveFreeTextOption(countries, filters.country)
-  if (boardQuery.data && (selectedWorkModel !== filters.workModel || selectedCountry !== filters.country)) {
-    setFilters((current) => ({ ...current, workModel: selectedWorkModel, country: selectedCountry }))
+  const selectedMinStages = filters.minStages !== null && minStages.includes(filters.minStages) ? filters.minStages : null
+  if (
+    boardQuery.data &&
+    (selectedWorkModel !== filters.workModel || selectedCountry !== filters.country || selectedMinStages !== filters.minStages)
+  ) {
+    setFilters((current) => ({ ...current, workModel: selectedWorkModel, country: selectedCountry, minStages: selectedMinStages }))
   }
   const activeFilters: BoardFilters = {
     ...filters,
     company: filters.company !== null && companies.includes(filters.company) ? filters.company : null,
     workModel: selectedWorkModel,
     country: selectedCountry,
+    minStages: selectedMinStages,
   }
   const filtered = filterCards(allCards, activeFilters)
   const filtersActive = hasActiveFilters(activeFilters)
@@ -216,6 +223,7 @@ export function BoardPage() {
           companies={companies}
           workModels={workModels}
           countries={countries}
+          minStages={minStages}
           shownCount={shownCount}
           totalCount={totalCount}
           onChange={setFilters}

@@ -136,8 +136,13 @@ export function McpIntegrationSettings() {
         Claude / MCP Integration
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Connect MCP clients such as Claude Desktop or Codex to Job Hunter so they can add jobs to your Board and see
-        which companies you already have.
+        Connect MCP clients such as Claude Desktop or Codex to Job Hunter so they can add jobs to your Board, see which
+        companies you already have, read your CV, Search Prompt and Excluded Companies, list the tickets on your Board,
+        update a ticket's country, city, work model and status, and add interview stages to a ticket.
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+        A token can't change any other ticket field, notes or existing stages, delete tickets or stages, change your
+        settings, or reach another account's data.
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Create a separate token for each client. Every token works on its own: renaming, regenerating or revoking one

@@ -13,6 +13,8 @@ export interface BoardCard {
   fitScore: number | null
   statusCode: string
   starred: boolean
+  // Every interview stage of the ticket, whatever its outcome or date.
+  stageCount: number
   discoveredAt: string
   createdAt: string
 }

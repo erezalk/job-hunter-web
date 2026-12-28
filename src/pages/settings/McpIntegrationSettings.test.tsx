@@ -79,6 +79,8 @@ describe('McpIntegrationSettings', () => {
   it('explains independent tokens for clients such as Claude and Codex and shows the empty state', async () => {
     renderSettings()
     expect(screen.getByText(/such as Claude Desktop or Codex/)).toBeInTheDocument()
+    expect(screen.getByText(/list the tickets on your Board, update a ticket's country, city, work model and status, and add interview stages to a ticket\./)).toBeInTheDocument()
+    expect(screen.getByText(/can't change any other ticket field, notes or existing stages, delete tickets or stages/)).toBeInTheDocument()
     expect(screen.getByText(/Every token works on its own: renaming, regenerating or revoking one never affects the others/)).toBeInTheDocument()
     expect(screen.getByText(/Tokens do not expire/)).toBeInTheDocument()
     expect(await screen.findByText(/No active tokens/)).toBeInTheDocument()
