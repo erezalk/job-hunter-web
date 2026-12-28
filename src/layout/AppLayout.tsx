@@ -25,6 +25,8 @@ import { useConfirmLeave } from '../navigation/unsavedChangesContext'
 
 const DRAWER_WIDTH = 240
 
+export const APP_BAR_CLICK_EVENT = 'job-hunter:app-bar-click'
+
 const NAV_ITEMS = [
   { label: 'Board', path: '/board', icon: <ViewKanbanOutlinedIcon /> },
   { label: 'CV', path: '/cv', icon: <DescriptionOutlinedIcon /> },
@@ -56,7 +58,14 @@ function AppLayoutContent({ children }: { children: ReactNode }) {
   return (
     <TicketDrawerProvider>
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-      <AppBar position="fixed" color="inherit" sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}>
+      <AppBar
+        position="fixed"
+        color="inherit"
+        onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('button, [role="button"], a')) window.dispatchEvent(new Event(APP_BAR_CLICK_EVENT))
+        }}
+        sx={{ zIndex: (t) => t.zIndex.drawer + 1 }}
+      >
         <Toolbar sx={{ display: 'flex', justifyContent: 'space-between' }}>
           <Typography variant="h6" component="div" sx={{ fontWeight: 700, color: 'primary.main' }}>
             Job Hunter

@@ -1,4 +1,4 @@
-export type SettingsCategory = 'appearance' | 'board' | 'ai' | 'jobSearch' | 'integrations' | 'data' | 'account'
+export type SettingsCategory = 'appearance' | 'board' | 'calendar' | 'ai' | 'jobSearch' | 'integrations' | 'data' | 'account'
 
 export interface SettingsCategoryDef {
   key: SettingsCategory
@@ -8,6 +8,7 @@ export interface SettingsCategoryDef {
 export const SETTINGS_CATEGORIES: SettingsCategoryDef[] = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'board', label: 'Board' },
+  { key: 'calendar', label: 'Calendar' },
   { key: 'ai', label: 'AI Matching' },
   { key: 'jobSearch', label: 'Job Search' },
   { key: 'integrations', label: 'Claude / MCP' },

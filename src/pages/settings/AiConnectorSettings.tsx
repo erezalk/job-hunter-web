@@ -18,6 +18,7 @@ import {
 } from '@mui/material'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutlined'
 import type { AiProvider, Settings } from '../../api/settings'
+import { statusLabel, useApplicationStatuses } from '../../board/boardColumns'
 
 const MODEL_SUGGESTIONS: Record<AiProvider, string[]> = {
   ANTHROPIC: ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5'],
@@ -64,6 +65,10 @@ export function AiConnectorSettings({
   removingAiConfiguration,
 }: Props) {
   const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false)
+  // The fit-score rule moves jobs between these two columns; name them as the user does.
+  const statuses = useApplicationStatuses().data
+  const newColumn = statusLabel(statuses, 'NEW')
+  const lowMatchColumn = statusLabel(statuses, 'LOW_MATCH')
   // Gemini is a closed list: no default, no custom names. A saved model that
   // is no longer on the list is shown as empty and must be re-selected.
   const geminiModelMissing = form.aiProvider === 'GEMINI' && !MODEL_SUGGESTIONS.GEMINI.includes(form.aiModel ?? '')
@@ -156,7 +161,7 @@ export function AiConnectorSettings({
               value={form.minimumFitScore}
               onChange={(e) => onChange({ minimumFitScore: Math.max(0, Math.min(100, Number(e.target.value))) })}
               slotProps={{ htmlInput: { min: 0, max: 100 } }}
-              helperText="0–100. After an AI evaluation, a job in New scoring below this moves to Low Match and its description and match details are discarded; a Low Match job scoring at or above it returns to New. Other statuses are never changed."
+              helperText={`0–100. After an AI evaluation, a job in ${newColumn} scoring below this moves to ${lowMatchColumn} and its description and match details are discarded; a ${lowMatchColumn} job scoring at or above it returns to ${newColumn}. Other statuses are never changed.`}
             />
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

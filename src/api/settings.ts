@@ -11,6 +11,8 @@ export interface Settings {
   aiModel: string | null
   anthropicApiKeyConfigured: boolean
   geminiApiKeyConfigured: boolean
+  // Interview calendar: each company's meetings in its own color (true) or all in one color.
+  calendarCompanyColors: boolean
 }
 
 export interface TestConnectionResult {

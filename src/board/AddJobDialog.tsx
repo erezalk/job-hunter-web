@@ -7,6 +7,7 @@ import type { JobRequest } from '../api/jobs'
 import type { JobFieldErrors } from './JobInfoEditForm'
 import { CURRENCY_OPTIONS, WORK_MODEL_OPTIONS, usePlaceSuggestions } from './jobFieldOptions'
 import { SuggestField } from './SuggestField'
+import { statusLabel, useApplicationStatuses } from './boardColumns'
 
 const EMPTY_FORM: JobRequest = {
   title: '',
@@ -24,6 +25,9 @@ const EMPTY_FORM: JobRequest = {
 // same one-step flow future automatic discovery will use internally.
 export function AddJobDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const queryClient = useQueryClient()
+  // New jobs land in the NEW column, named as the user named it.
+  const statuses = useApplicationStatuses().data
+  const newColumn = statuses ? statusLabel(statuses, 'NEW') : null
   const places = usePlaceSuggestions()
   const [form, setForm] = useState<JobRequest>(EMPTY_FORM)
   const [formError, setFormError] = useState<string | null>(null)
@@ -158,7 +162,7 @@ export function AddJobDialog({ open, onClose }: { open: boolean; onClose: () => 
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={handleClose}>Cancel</Button>
           <Button type="submit" variant="contained" disabled={addAndTrackMutation.isPending}>
-            Add &amp; track in New
+            {newColumn ? `Add & track in ${newColumn}` : 'Add & track'}
           </Button>
         </DialogActions>
       </Box>

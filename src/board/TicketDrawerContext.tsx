@@ -3,8 +3,14 @@ import { TicketDrawer } from './TicketDrawer'
 
 type CompanyFilterHandler = (companyName: string) => void
 
+export interface OpenTicketOptions {
+  // Opened from inside a dialog (e.g. the interview calendar): the drawer is
+  // stacked above that dialog instead of below it, and the dialog stays open.
+  overDialog?: boolean
+}
+
 interface TicketDrawerContextValue {
-  openTicket: (applicationId: number) => void
+  openTicket: (applicationId: number, options?: OpenTicketOptions) => void
   closeTicket: () => void
   // The Board registers how the drawer's company link filters it; elsewhere
   // there is none and the company renders as plain text.
@@ -17,9 +23,13 @@ const TicketDrawerContext = createContext<TicketDrawerContextValue | undefined>(
 // upcoming-stages list both open tickets through openTicket(applicationId).
 export function TicketDrawerProvider({ children }: { children: ReactNode }) {
   const [applicationId, setApplicationId] = useState<number | null>(null)
+  const [overDialog, setOverDialog] = useState(false)
   const [companyFilterHandler, setHandlerState] = useState<CompanyFilterHandler | null>(null)
 
-  const openTicket = useCallback((id: number) => setApplicationId(id), [])
+  const openTicket = useCallback((id: number, options?: OpenTicketOptions) => {
+    setApplicationId(id)
+    setOverDialog(options?.overDialog ?? false)
+  }, [])
   const closeTicket = useCallback(() => setApplicationId(null), [])
   const setCompanyFilterHandler = useCallback(
     (handler: CompanyFilterHandler | null) => setHandlerState(() => handler),
@@ -36,6 +46,7 @@ export function TicketDrawerProvider({ children }: { children: ReactNode }) {
       <TicketDrawer
         applicationId={applicationId}
         onClose={closeTicket}
+        overDialog={overDialog}
         onFilterByCompany={companyFilterHandler ?? undefined}
       />
     </TicketDrawerContext.Provider>

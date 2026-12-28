@@ -43,7 +43,7 @@ import { fetchJob, updateJob, type JobRequest } from '../api/jobs'
 import { aiErrorMessage } from '../api/aiErrors'
 import { evaluateJobMatch, fetchJobMatch } from '../api/jobmatch'
 import { fetchSettings } from '../api/settings'
-import { BOARD_COLUMNS } from './boardColumns'
+import { statusLabel, useApplicationStatuses } from './boardColumns'
 import { StarButton } from './StarButton'
 import { useStarToggle } from './useStarToggle'
 import { CollapsibleDescription } from './CollapsibleDescription'
@@ -55,10 +55,7 @@ import { placeLabel } from './jobFieldOptions'
 import { StageDialog } from './StageDialog'
 import { formatStageSchedule } from './stageTime'
 import { UPCOMING_STAGES_QUERY_KEY } from '../upcoming/upcomingStages'
-
-function statusLabel(code: string): string {
-  return BOARD_COLUMNS.find((c) => c.code === code)?.label ?? code
-}
+import { CALENDAR_QUERY_KEY } from '../api/calendar'
 
 function StageItem({
   stage,
@@ -112,10 +109,14 @@ function StageItem({
 export function TicketDrawer({
   applicationId,
   onClose,
+  overDialog = false,
   onFilterByCompany,
 }: {
   applicationId: number | null
   onClose: () => void
+  // Opened from a dialog: same z-index as dialogs, so it stacks above the one
+  // already open (later modals win) while its own dialogs still open above it.
+  overDialog?: boolean
   // When given, the company name becomes a link that asks the Board to filter by it.
   onFilterByCompany?: (companyName: string) => void
 }) {
@@ -132,6 +133,7 @@ export function TicketDrawer({
         anchor="right"
         open={applicationId !== null}
         onClose={onClose}
+        sx={overDialog ? { zIndex: (theme) => theme.zIndex.modal } : undefined}
         slotProps={{ transition: { onExited: () => setShownId(null) } }}
       >
         <Box sx={{ width: { xs: '100vw', sm: 560 }, p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -204,6 +206,7 @@ function TicketDrawerContent({
   // Which Board columns are currently visible — needed to know whether a
   // status change moves this ticket off-screen (see changeStatusMutation).
   const settingsQuery = useQuery({ queryKey: ['settings'], queryFn: fetchSettings })
+  const statuses = useApplicationStatuses().data
 
   const [notes, setNotes] = useState('')
   const [stageDialogOpen, setStageDialogOpen] = useState(false)
@@ -248,6 +251,8 @@ function TicketDrawerContent({
       }
       // A status change lands the ticket on top of its new column (server order).
       queryClient.invalidateQueries({ queryKey: ['board'] })
+      // The interview calendar shows tickets by column (Interview Process, Archived).
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
     },
     onError: () => setSnackbar('Failed to change status'),
   })
@@ -264,6 +269,7 @@ function TicketDrawerContent({
       queryClient.removeQueries({ queryKey: ['application', deletedId] })
       queryClient.removeQueries({ queryKey: ['applicationStages', deletedId] })
       queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: ['board'] })
     },
     onError: (err) => {
@@ -279,8 +285,9 @@ function TicketDrawerContent({
     mutationFn: (request: JobRequest) => updateJob(jobId!, request),
     onSuccess: (updated) => {
       queryClient.setQueryData(['job', jobId], updated)
-      // Title/company are shown in the upcoming-stages list.
+      // Title/company are shown in the upcoming-stages list and the interview calendar.
       queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+      queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
       queryClient.invalidateQueries({ queryKey: ['jobMatch', jobId] })
       queryClient.invalidateQueries({ queryKey: ['board'] })
       setEditingJob(false)
@@ -321,6 +328,7 @@ function TicketDrawerContent({
   function invalidateStages() {
     queryClient.invalidateQueries({ queryKey: ['applicationStages', applicationId] })
     queryClient.invalidateQueries({ queryKey: UPCOMING_STAGES_QUERY_KEY })
+    queryClient.invalidateQueries({ queryKey: CALENDAR_QUERY_KEY })
   }
 
   const createStageMutation = useMutation({
@@ -376,7 +384,7 @@ function TicketDrawerContent({
     <>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', pt: 1.25 }}>
         <Box>
-          {application && <Chip size="small" color="primary" label={statusLabel(application.status.code)} />}
+          {application && <Chip size="small" color="primary" label={statusLabel(statuses, application.status.code, application.status.label)} />}
           <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
             {job?.title ?? (loading ? 'Loading…' : '')}
           </Typography>
@@ -537,7 +545,7 @@ function TicketDrawerContent({
               disabled={changeStatusMutation.isPending}
               onChange={(e) => changeStatusMutation.mutate(e.target.value)}
             >
-              {BOARD_COLUMNS.map((column) => (
+              {(statuses ?? [application.status]).map((column) => (
                 <MenuItem key={column.code} value={column.code}>
                   {column.label}
                 </MenuItem>

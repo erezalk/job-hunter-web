@@ -15,10 +15,13 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { fetchJobDataExport, importJobData } from '../../api/jobData'
+import { CALENDAR_QUERY_KEY } from '../../api/calendar'
 import { UPCOMING_STAGES_QUERY_KEY } from '../../upcoming/upcomingStages'
 
 // Everything the Board and the ticket drawer show from the restored data.
-const RESTORED_QUERY_KEYS = [['board'], UPCOMING_STAGES_QUERY_KEY, ['job'], ['jobMatch'], ['application'], ['applicationStages']]
+const RESTORED_QUERY_KEYS = [
+  ['board'], UPCOMING_STAGES_QUERY_KEY, CALENDAR_QUERY_KEY, ['job'], ['jobMatch'], ['application'], ['applicationStages'],
+]
 
 interface ErrorDetails {
   message: string

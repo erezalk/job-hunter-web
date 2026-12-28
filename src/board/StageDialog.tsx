@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, TextField } from '@mui/material'
 import type { ApplicationStage, ApplicationStageRequest } from '../api/applications'
+import { DateTimeField } from './DateTimeField'
+import { autoEndParts, EMPTY_PARTS, partsFromIso, readParts, type DateTimeParts } from './dateTimeParts'
 import { stageEndError } from './stageTime'
 
-function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function fromDatetimeLocalValue(value: string): string | null {
-  if (!value) return null
-  return new Date(value).toISOString()
+// A loaded value the user did not touch is sent back exactly as stored (seconds
+// and format included); anything typed is sent as read from the parts.
+function unlessUntouched(stored: string | null | undefined, parts: DateTimeParts, typed: string | null): string | null {
+  if (!stored) return typed
+  const loaded = partsFromIso(stored)
+  const untouched = loaded.day === parts.day && loaded.month === parts.month && loaded.year === parts.year && loaded.hour === parts.hour && loaded.minute === parts.minute
+  return untouched ? stored : typed
 }
 
 const EMPTY: ApplicationStageRequest = { name: '', scheduledAt: null, scheduledEndAt: null, interviewerNames: '', notes: '', outcome: '' }
@@ -33,6 +32,9 @@ export function StageDialog({
   error: string | null
 }) {
   const [form, setForm] = useState<ApplicationStageRequest>(EMPTY)
+  // The start and end as typed; form.scheduledAt/scheduledEndAt keep the loaded values (see unlessUntouched).
+  const [start, setStart] = useState<DateTimeParts>(EMPTY_PARTS)
+  const [end, setEnd] = useState<DateTimeParts>(EMPTY_PARTS)
 
   useEffect(() => {
     if (open) {
@@ -48,13 +50,28 @@ export function StageDialog({
             }
           : EMPTY,
       )
+      setStart(partsFromIso(stage?.scheduledAt))
+      setEnd(partsFromIso(stage?.scheduledEndAt))
     }
   }, [open, stage])
 
-  const endError = stageEndError(form.scheduledAt, form.scheduledEndAt)
+  const startValue = readParts(start)
+  const endValue = readParts(end)
+  const startError = startValue.error
+  const endError = endValue.error ?? stageEndError(startValue.iso, endValue.iso)
+
+  // A start that has just become complete gives an empty end a default of 30 minutes later.
+  function changeStart(next: DateTimeParts) {
+    setStart(next)
+    setEnd(autoEndParts(start, next, end))
+  }
 
   function handleSubmit() {
-    onSubmit(form)
+    onSubmit({
+      ...form,
+      scheduledAt: unlessUntouched(form.scheduledAt, start, startValue.iso),
+      scheduledEndAt: unlessUntouched(form.scheduledEndAt, end, endValue.iso),
+    })
   }
 
   return (
@@ -71,24 +88,8 @@ export function StageDialog({
           value={form.name}
           onChange={(e) => setForm({ ...form, name: e.target.value })}
         />
-        <TextField
-          label="Scheduled at"
-          type="datetime-local"
-          fullWidth
-          slotProps={{ inputLabel: { shrink: true } }}
-          value={toDatetimeLocalValue(form.scheduledAt)}
-          onChange={(e) => setForm({ ...form, scheduledAt: fromDatetimeLocalValue(e.target.value) })}
-        />
-        <TextField
-          label="Ends at (optional)"
-          type="datetime-local"
-          fullWidth
-          slotProps={{ inputLabel: { shrink: true } }}
-          value={toDatetimeLocalValue(form.scheduledEndAt)}
-          onChange={(e) => setForm({ ...form, scheduledEndAt: fromDatetimeLocalValue(e.target.value) })}
-          error={!!endError}
-          helperText={endError ?? undefined}
-        />
+        <DateTimeField label="Scheduled at" value={start} onChange={changeStart} error={startError} />
+        <DateTimeField label="Ends at (optional)" value={end} onChange={setEnd} error={endError} />
         <TextField
           label="Interviewer names"
           placeholder="e.g. Alice, Bob"
@@ -98,7 +99,7 @@ export function StageDialog({
         />
         <TextField
           label="Outcome"
-          placeholder="e.g. Passed, Waiting for feedback"
+          placeholder="e.g. Passed, Waiting for feedback, Cancelled (shown dashed in the calendar)"
           fullWidth
           value={form.outcome ?? ''}
           onChange={(e) => setForm({ ...form, outcome: e.target.value })}
@@ -115,7 +116,7 @@ export function StageDialog({
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>Cancel</Button>
         <Box sx={{ flexGrow: 1 }} />
-        <Button variant="contained" disabled={!form.name.trim() || !!endError || submitting} onClick={handleSubmit}>
+        <Button variant="contained" disabled={!form.name.trim() || !!startError || !!endError || submitting} onClick={handleSubmit}>
           Save
         </Button>
       </DialogActions>
