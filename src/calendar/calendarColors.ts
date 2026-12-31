@@ -2,7 +2,7 @@ import type { PaletteMode } from '@mui/material'
 
 // Per-company meeting colors, the same palette the interview calendar page
 // used (keys without the CSS variable's leading "--"). Every key has a light
-// and a dark value. c3 is retired for new companies but stays resolvable.
+// and a dark value. c1 and c3 are retired for new companies but stay resolvable.
 export const MEETING_COLORS: Record<PaletteMode, Record<string, string>> = {
   light: {
     c0: '#ff0083', c1: '#0a7d5a', c2: '#3a5bd9', c3: '#b4570b', c4: '#7a3fc4', c5: '#0f7c99', c6: '#c2410c',
